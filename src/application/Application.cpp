@@ -6,6 +6,9 @@
 #include "Client/UI/Widget/LoadingScreen.h"
 #include "Neoeter/IO/EterPackManager.h"
 #include "Client/Application/Application.h"
+#include "Neoeter/Script/Script.h"
+
+#include <cstdlib>
 
 namespace OMT2Client::Application
 {
@@ -94,6 +97,21 @@ namespace OMT2Client::Application
 		}
 
 		pythonApplication->Destroy();
+
+		// Testroom automation: a script callback that raised (a window OnRender
+		// and friends, whose result the engine can only log) is a failed scenario
+		// even when the script itself carried on and exited cleanly. Normal
+		// gameplay keeps its exit code and only gets the diagnostic line.
+		if (result == GameSession::Result::Success && std::getenv("OPENMT2_TESTROOM") != nullptr)
+		{
+			const unsigned long failed = Script_GetFailedCallCount();
+			if (failed != 0)
+			{
+				TraceError("[testroom] %lu script callback failure(s); the scenario is not successful", failed);
+				return 3;
+			}
+		}
+
 		return result == GameSession::Result::Success ? 0 : 1;
 	}
 
