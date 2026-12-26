@@ -3,6 +3,11 @@
 #include <Client/Feature/Guild/ImageFile.h>
 #include <Client/Python/Application/PythonApplication.h>
 #include <Neoeter/Render/Camera.h>
+#include <Neoeter/Platform/RenderBackend.h>
+#include <Neoeter/Platform/Base/ImageLoaderCompat.h>
+
+#include <vector>
+#include <algorithm>
 
 extern bool PERF_CHECKER_RENDER_GAME;
 extern D3DXCOLOR g_fSpecularColor;
@@ -341,6 +346,48 @@ PyObject* appRenderGame(PyObject* poSelf, PyObject* poArgs)
 {
 	CPythonApplication::Instance().RenderGame();
 	return Py_BuildNone();
+}
+
+// E06 testroom: capture the frame that RenderGame just produced through the
+// renderer readback seam and write it as a TGA. Used by the offline testroom
+// entry script; returns 1 on success, 0 on failure.
+PyObject* appScreenshot(PyObject* poSelf, PyObject* poArgs)
+{
+	char* szPath;
+	if (!PyTuple_GetString(poArgs, 0, &szPath))
+		return Py_BuildException();
+
+	CPythonApplication& app = CPythonApplication::Instance();
+	const uint32_t width = (uint32_t)app.GetWidth();
+	const uint32_t height = (uint32_t)app.GetHeight();
+	if (width == 0 || height == 0)
+	{
+		fprintf(stderr, "[testroom] screenshot: invalid size %ux%u\n", width, height);
+		return Py_BuildValue("i", 0);
+	}
+
+	std::vector<uint32_t> pixels((size_t)width * (size_t)height);
+	if (!Platform_GetRenderBackend().Readback(0, 0, width, height, pixels.data()))
+	{
+		fprintf(stderr, "[testroom] screenshot: readback failed (%ux%u)\n", width, height);
+		return Py_BuildValue("i", 0);
+	}
+
+	// Readback rows are bottom-up; flip so the saved image is top-down.
+	for (uint32_t y = 0; y < height / 2; ++y)
+	{
+		std::swap_ranges(pixels.begin() + (size_t)y * width,
+						 pixels.begin() + (size_t)(y + 1) * width,
+						 pixels.begin() + (size_t)(height - 1 - y) * width);
+	}
+
+	if (!Platform_SaveImageTGA(szPath, (int)width, (int)height, pixels.data()))
+	{
+		fprintf(stderr, "[testroom] screenshot: cannot write %s\n", szPath);
+		return Py_BuildValue("i", 0);
+	}
+
+	return Py_BuildValue("i", 1);
 }
 
 PyObject* appSetMouseHandler(PyObject* poSelf, PyObject* poArgs)
@@ -1135,6 +1182,7 @@ void initapp()
 			{"GetInfo", appGetInfo, METH_VARARGS, NULL},
 			{"UpdateGame", appUpdateGame, METH_VARARGS, NULL},
 			{"RenderGame", appRenderGame, METH_VARARGS, NULL},
+			{"Screenshot", appScreenshot, METH_VARARGS, NULL},
 			{"Loop", appLoop, METH_VARARGS, NULL},
 			{"Create", appCreate, METH_VARARGS, NULL},
 			{"Process", appProcess, METH_VARARGS, NULL},
