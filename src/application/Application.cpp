@@ -76,7 +76,10 @@ namespace OMT2Client::Application
 		if (!Utils::Python::CheckPythonLibraryFilenames())
 		{
 			LoadingScreen_ShowError("The CPython 2.7 standard library is missing.\n\nExpected the Python files in the 'lib' directory next to the client.");
-			LogBoxf("Python Library file not exist.");
+			if (LoadingScreen_IsNonInteractive())
+				TraceError("[testroom] startup error: the CPython 2.7 library is missing (expected 'lib' next to the client)");
+			else
+				LogBoxf("Python Library file not exist.");
 			pythonApplication->CMSWindow::Destroy();
 			return 1;
 		}

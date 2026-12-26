@@ -7,6 +7,7 @@
 #include <SDL2/SDL.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -911,8 +912,21 @@ void LoadingScreen_Show()
 #endif
 }
 
+bool LoadingScreen_IsNonInteractive()
+{
+	// Automated testroom runs (OPENMT2_TESTROOM=1) must never block on a modal
+	// dialog: startup errors are logged and the process exits with a code.
+	const char* mode = std::getenv("OPENMT2_TESTROOM");
+	return mode != nullptr && mode[0] != '\0' && std::string(mode) != "0";
+}
+
 void LoadingScreen_ShowError(const char* message)
 {
+	if (LoadingScreen_IsNonInteractive())
+	{
+		TraceError("[testroom] startup error: %s", message != nullptr ? message : "(no message)");
+		return;
+	}
 	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenMT2", message,
 							 CMSWindow::GetSDLWindow());
 }
