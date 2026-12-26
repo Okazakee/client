@@ -18,6 +18,11 @@
 
 #include <Client/UI/resource.h>
 #include <Client/Python/Application/PythonApplication.h>
+#include <Neoeter/Platform/RenderBackend.h>
+#include <Neoeter/Platform/Base/ImageLoaderCompat.h>
+
+#include <vector>
+#include <algorithm>
 #include <Client/GameData/GameData.h>
 #include <Client/Python/Character/PythonCharacterManager.h>
 #include <Client/UI/Widget/LoadingScreen.h>
@@ -240,6 +245,37 @@ void CPythonApplication::InitializeDebugRows()
 
 			CPythonApplication::Instance().SetResolution(static_cast<int>(width), static_cast<int>(height));
 		});
+}
+
+void CPythonApplication::RequestScreenshot(const char* path)
+{
+	m_strScreenshotPath = path ? path : "";
+}
+
+namespace
+{
+	bool WriteFrameToFile(const std::string& path, uint32_t width, uint32_t height)
+	{
+		if (path.empty() || width == 0 || height == 0)
+			return false;
+		std::vector<uint32_t> pixels((size_t)width * (size_t)height);
+		if (!Platform_GetRenderBackend().Readback(0, 0, width, height, pixels.data()))
+		{
+			TraceError("[testroom] frame capture: readback failed (%ux%u)", width, height);
+			return false;
+		}
+		// Readback rows are bottom-up; the image writers expect top-down.
+		for (uint32_t y = 0; y < height / 2; ++y)
+			std::swap_ranges(pixels.begin() + (size_t)y * width,
+							 pixels.begin() + (size_t)(y + 1) * width,
+							 pixels.begin() + (size_t)(height - 1 - y) * width);
+		if (!Platform_SaveImageTGA(path.c_str(), (int)width, (int)height, pixels.data()))
+		{
+			TraceError("[testroom] frame capture: cannot write %s", path.c_str());
+			return false;
+		}
+		return true;
+	}
 }
 
 void CPythonApplication::RenderGame()
@@ -808,6 +844,14 @@ bool CPythonApplication::Process()
 				/////////////////////
 
 				m_pyGraphic.End();
+
+				if (!m_strScreenshotPath.empty())
+				{
+					const std::string path = m_strScreenshotPath;
+					m_strScreenshotPath.clear();
+					if (WriteFrameToFile(path, m_dwWidth, m_dwHeight))
+						TraceError("[testroom] frame captured %s (%ux%u)", path.c_str(), m_dwWidth, m_dwHeight);
+				}
 
 				LoadingScreen_RenderFadeIn();
 

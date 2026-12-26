@@ -71,6 +71,9 @@ class CPythonApplication : public CMSApplication, public CInputKeyboard, public 
 	public:
 		void NotifyHack(const char* c_szFormat, ...);
 		void GetInfo(uint32_t eInfo, std::string* pstInfo);
+		// E06 testroom: arm a frame capture; the next Process() writes the
+		// frame through the render backends readback just before presenting.
+		void RequestScreenshot(const char* path);
 		void GetMousePosition(POINT* ppt);
 
 		static CPythonApplication& Instance()
@@ -281,6 +284,7 @@ class CPythonApplication : public CMSApplication, public CInputKeyboard, public 
 
 		// Connect Data
 		std::string m_strIP;
+		std::string m_strScreenshotPath;
 		int m_iPort;
 
 		static CPythonApplication* ms_pInstance;
