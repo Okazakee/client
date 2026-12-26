@@ -2,10 +2,10 @@
 
 #include <Neoeter/Platform/Locale/CodePageId.h>
 
-#define ENABLE_COSTUME_SYSTEM
-#define ENABLE_ENERGY_SYSTEM
-#define ENABLE_DRAGON_SOUL_SYSTEM
-#define ENABLE_NEW_EQUIPMENT_SYSTEM
+#define ENABLE_COSTUME_SYSTEM 1
+#define ENABLE_ENERGY_SYSTEM 1
+#define ENABLE_DRAGON_SOUL_SYSTEM 1
+#define ENABLE_NEW_EQUIPMENT_SYSTEM 1
 
 inline unsigned LocaleService_GetCodePage() { return CP_LATIN; }
 inline const char* LocaleService_GetName() { return "EUROPE"; }

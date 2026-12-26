@@ -144,6 +144,21 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     enable_testing()
 endif()
 
+# Client/Locale/Locale.h #defines the feature macros below, but the codebase
+# reaches that header only through Client/UI/StdAfx.h. Translation units that do
+# not include StdAfx therefore saw a different layout for the classes those
+# macros guard (CPythonPlayer, hence CPythonApplication: 1560 bytes smaller in
+# src/application/Application.cpp than in PythonApplication.cpp), so
+# `new CPythonApplication` under-allocated and every member past the short
+# allocation was written out of bounds. Define them for every client target so
+# the whole binary builds against one layout.
+add_compile_definitions(
+    ENABLE_COSTUME_SYSTEM=1
+    ENABLE_ENERGY_SYSTEM=1
+    ENABLE_DRAGON_SOUL_SYSTEM=1
+    ENABLE_NEW_EQUIPMENT_SYSTEM=1
+)
+
 foreach(_package IN ITEMS protocol gamedata map game session ui script application)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/${_package}/CMakeLists.txt")
         add_subdirectory("src/${_package}" "${CMAKE_BINARY_DIR}/src/${_package}")

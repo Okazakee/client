@@ -1,3 +1,9 @@
+# Regression: the Locale feature macros must be defined for every client target
+# (see test_locale_feature_macros.cpp). Built in every configuration.
+add_executable(test_locale_feature_macros test_locale_feature_macros.cpp)
+target_link_libraries(test_locale_feature_macros PRIVATE client_application)
+add_test(NAME test_locale_feature_macros COMMAND test_locale_feature_macros)
+
 # Headless check of the script runtime selection on .NET (no window/GPU).
 if(NOT TARGET neoeter_dotnet_host)
     return()
