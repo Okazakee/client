@@ -35,6 +35,7 @@ namespace Neoeter
 		initgrp();
 		initgrpImage();
 		initgrpText();
+		initgrpThing();
 		initwndMgr();
 
 		initapp();

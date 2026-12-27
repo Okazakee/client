@@ -4,6 +4,11 @@
 
 #include <Neoeter/Python/Host/PythonModules.h>
 
+// The grpThing module lives in neoeter-python's PythonGraphicThingModule.cpp
+// (initgrpThing is declared in Neoeter/Python/Bindings/StdAfx.h), but
+// PythonModules.h does not list it yet, so declare it here for the table.
+void initgrpThing();
+
 namespace OMT2Client::Script
 {
 	const ModuleTable& ClientModules()
@@ -15,6 +20,7 @@ namespace OMT2Client::Script
 			{"grp", initgrp},
 			{"grpImage", initgrpImage},
 			{"grpText", initgrpText},
+			{"grpThing", initgrpThing},
 			{"wndMgr", initwndMgr},
 			{"app", initapp},
 			{"systemSetting", initsystem},
