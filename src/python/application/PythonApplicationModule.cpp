@@ -360,7 +360,13 @@ PyObject* appScreenshot(PyObject* poSelf, PyObject* poArgs)
 {
 	char* szPath;
 	if (!PyTuple_GetString(poArgs, 0, &szPath))
-		return Py_BuildException();
+	{
+		// R1-02: a missing or non-string argument must raise a real error
+		// instead of returning None silently (PyTuple_GetString leaves no
+		// exception set, and Py_BuildException() returned a value).
+		PyErr_SetString(PyExc_TypeError, "app.Screenshot requires a string name");
+		return NULL;
+	}
 
 	std::string error;
 	if (!OMT2Client::Screenshot::IsValidCaptureName(szPath, &error))

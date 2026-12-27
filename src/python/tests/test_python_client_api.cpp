@@ -163,6 +163,24 @@ int main(int argc, char** argv)
 	TEST_PASS(testroom ? "app.Screenshot and wndMgr.Run* present in testroom mode"
 					   : "app.Screenshot and wndMgr.Run* absent (AttributeError) in normal mode");
 
+	if (testroom)
+	{
+		// R1-02: app.Screenshot with no argument or a non-string must raise a
+		// real TypeError (the old Py_BuildException() path returned None).
+		const int rc = PyRun_SimpleString(
+			"import app\n"
+			"for args in ((), (7,)):\n"
+			"    try:\n"
+			"        app.Screenshot(*args)\n"
+			"    except TypeError:\n"
+			"        pass\n"
+			"    else:\n"
+			"        raise AssertionError('app.Screenshot%r did not raise TypeError' % (args,))\n");
+		TEST_ASSERT_MSG(rc == 0,
+						"app.Screenshot must raise TypeError for a missing/non-string name");
+		TEST_PASS("app.Screenshot argument type check raises TypeError");
+	}
+
 	const std::vector<const char*> modules(
 		kClientModules,
 		kClientModules + sizeof(kClientModules) / sizeof(kClientModules[0]));
