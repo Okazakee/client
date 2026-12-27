@@ -179,6 +179,31 @@ int main(int argc, char** argv)
 		TEST_ASSERT_MSG(rc == 0,
 						"app.Screenshot must raise TypeError for a missing/non-string name");
 		TEST_PASS("app.Screenshot argument type check raises TypeError");
+
+		// R1-06: a refused capture raises RuntimeError without leaking the
+		// discarded Py_BuildException (Py_BuildNone) reference. Warm up first
+		// (one-time interpreter exception machinery), then measure 200 calls.
+		const int leakRc = PyRun_SimpleString(
+			"import app, sys\n"
+			"def refuse():\n"
+			"    try:\n"
+			"        app.Screenshot('../escape.tga')\n"
+			"    except RuntimeError:\n"
+			"        return 0\n"
+			"    return 1\n"
+			"for _ in range(8):\n"
+			"    if refuse():\n"
+			"        raise AssertionError('app.Screenshot refusal did not raise RuntimeError')\n"
+			"before = sys.getrefcount(None)\n"
+			"for _ in range(200):\n"
+			"    if refuse():\n"
+			"        raise AssertionError('app.Screenshot refusal did not raise RuntimeError')\n"
+			"after = sys.getrefcount(None)\n"
+			"if after != before:\n"
+			"    raise AssertionError('None refcount changed: %d -> %d' % (before, after))\n");
+		TEST_ASSERT_MSG(leakRc == 0,
+						"app.Screenshot refusal leaked a reference or did not raise RuntimeError");
+		TEST_PASS("app.Screenshot refusal raises RuntimeError without leaking None");
 	}
 
 	const std::vector<const char*> modules(
