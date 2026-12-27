@@ -19,6 +19,7 @@
 #include <Client/UI/resource.h>
 #include <Client/Python/Application/PythonApplication.h>
 #include <Client/Python/Application/ScreenshotCapture.h>
+#include <Client/Application/TestroomMode.h>
 #include <Neoeter/Platform/RenderBackend.h>
 #include <Neoeter/Platform/Base/ImageLoaderCompat.h>
 
@@ -279,9 +280,11 @@ namespace
 			std::swap_ranges(pixels.begin() + (size_t)y * width,
 							 pixels.begin() + (size_t)(y + 1) * width,
 							 pixels.begin() + (size_t)(height - 1 - y) * width);
-		const char* runDirectory = std::getenv("OPENMT2_TESTROOM_RUN_DIR");
+		// E07 R1-01: the root was latched at native startup (same read as the
+		// mode flag); a pack cannot re-point it between validation and write.
+		const char* runDirectory = OMT2Client::Testroom::RunDirectory();
 		std::string error;
-		if (!OMT2Client::Screenshot::WriteCapture(runDirectory ? runDirectory : "", name.c_str(),
+		if (!OMT2Client::Screenshot::WriteCapture(runDirectory, name.c_str(),
 												   width, height, pixels.data(), &error))
 		{
 			TraceError("[testroom] frame capture: cannot write %s/%s: %s",

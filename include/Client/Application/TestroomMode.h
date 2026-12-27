@@ -21,4 +21,11 @@ namespace OMT2Client::Testroom
 	// The frozen value: false before InitializeFromEnvironment() ran and
 	// whenever the mode is off.
 	bool Enabled();
+
+	// The OPENMT2_TESTROOM_RUN_DIR value latched by the same startup read
+	// as the mode flag: empty before InitializeFromEnvironment() ran or when
+	// the variable was unset. Script code can mutate os.environ after startup
+	// (a pack can putenv it), so the deferred capture write keeps using this
+	// frozen root instead of re-reading the environment.
+	const char* RunDirectory();
 }
