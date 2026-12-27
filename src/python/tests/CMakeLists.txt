@@ -39,6 +39,34 @@ add_test(NAME test_python_client_api_testroom
         --testroom
 )
 
+# E07 screenshot write confinement (design D3): positive capture and every
+# refusal, exercised on the real deferred open/write path.
+add_executable(test_screenshot_confinement
+    test_screenshot_confinement.cpp
+)
+
+target_link_libraries(test_screenshot_confinement
+    PRIVATE
+        client_ui
+        pthread
+        dl
+)
+
+target_include_directories(test_screenshot_confinement
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CLIENT_INCLUDE_DIR}
+        ${PYTHON_INCLUDE_DIRS}
+)
+
+if(UNIX)
+    target_compile_definitions(test_screenshot_confinement PRIVATE OPENMT2_PLATFORM_LINUX=1 OPENMT2_RENDERER_GL=1 OPENMT2_SDL_WINDOW=1 _GNU_SOURCE)
+endif()
+
+target_compile_options(test_screenshot_confinement PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>)
+
+add_test(NAME test_screenshot_confinement COMMAND test_screenshot_confinement)
+
 add_executable(test_player_owner
     test_player_owner.cpp
 )

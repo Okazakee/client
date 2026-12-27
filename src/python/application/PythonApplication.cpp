@@ -18,11 +18,13 @@
 
 #include <Client/UI/resource.h>
 #include <Client/Python/Application/PythonApplication.h>
+#include <Client/Python/Application/ScreenshotCapture.h>
 #include <Neoeter/Platform/RenderBackend.h>
 #include <Neoeter/Platform/Base/ImageLoaderCompat.h>
 
 #include <vector>
 #include <algorithm>
+#include <cstdlib>
 #include <Client/GameData/GameData.h>
 #include <Client/Python/Character/PythonCharacterManager.h>
 #include <Client/UI/Widget/LoadingScreen.h>
@@ -249,14 +251,22 @@ void CPythonApplication::InitializeDebugRows()
 
 void CPythonApplication::RequestScreenshot(const char* path)
 {
-	m_strScreenshotPath = path ? path : "";
+	// E07 exclusion: the name is kept raw and only its syntax is checked here;
+	// the containment (run directory, capture directory, O_NOFOLLOW and
+	// create-exclusive) is enforced at the deferred write below.
+	// m_strScreenshotPath stays empty when the name is refused.
+	const char* name = path ? path : "";
+	std::string error;
+	m_strScreenshotPath = OMT2Client::Screenshot::IsValidCaptureName(name, &error) ? name : "";
 }
 
 namespace
 {
-	bool WriteFrameToFile(const std::string& path, uint32_t width, uint32_t height)
+	// E07 testroom capture: <OPENMT2_TESTROOM_RUN_DIR>/captures/<name>, with the
+	// confinement enforced at this deferred open/write (see ScreenshotCapture.h).
+	bool WriteFrameToFile(const std::string& name, uint32_t width, uint32_t height)
 	{
-		if (path.empty() || width == 0 || height == 0)
+		if (name.empty() || width == 0 || height == 0)
 			return false;
 		std::vector<uint32_t> pixels((size_t)width * (size_t)height);
 		if (!Platform_GetRenderBackend().Readback(0, 0, width, height, pixels.data()))
@@ -269,9 +279,13 @@ namespace
 			std::swap_ranges(pixels.begin() + (size_t)y * width,
 							 pixels.begin() + (size_t)(y + 1) * width,
 							 pixels.begin() + (size_t)(height - 1 - y) * width);
-		if (!Platform_SaveImageTGA(path.c_str(), (int)width, (int)height, pixels.data()))
+		const char* runDirectory = std::getenv("OPENMT2_TESTROOM_RUN_DIR");
+		std::string error;
+		if (!OMT2Client::Screenshot::WriteCapture(runDirectory ? runDirectory : "", name.c_str(),
+												   width, height, pixels.data(), &error))
 		{
-			TraceError("[testroom] frame capture: cannot write %s", path.c_str());
+			TraceError("[testroom] frame capture: cannot write %s/%s: %s",
+					   OMT2Client::Screenshot::CaptureDirectoryName, name.c_str(), error.c_str());
 			return false;
 		}
 		return true;
@@ -847,10 +861,12 @@ bool CPythonApplication::Process()
 
 				if (!m_strScreenshotPath.empty())
 				{
-					const std::string path = m_strScreenshotPath;
+					const std::string name = m_strScreenshotPath;
 					m_strScreenshotPath.clear();
-					if (WriteFrameToFile(path, m_dwWidth, m_dwHeight))
-						TraceError("[testroom] frame captured %s (%ux%u)", path.c_str(), m_dwWidth, m_dwHeight);
+					if (WriteFrameToFile(name, m_dwWidth, m_dwHeight))
+						TraceError("[testroom] frame captured %s/%s (%ux%u)",
+								   OMT2Client::Screenshot::CaptureDirectoryName, name.c_str(),
+								   m_dwWidth, m_dwHeight);
 				}
 
 				LoadingScreen_RenderFadeIn();

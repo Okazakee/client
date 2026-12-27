@@ -364,7 +364,13 @@ PyObject* appScreenshot(PyObject* poSelf, PyObject* poArgs)
 
 	std::string error;
 	if (!OMT2Client::Screenshot::IsValidCaptureName(szPath, &error))
-		return Py_BuildException("app.Screenshot refused: %s", error.c_str());
+	{
+		// A malformed name is refused as a script error at the call site:
+		// Py_BuildException sets a RuntimeError carrying the reason, and a null
+		// result keeps it pending (returning None instead would swallow it).
+		Py_BuildException("app.Screenshot refused: %s", error.c_str());
+		return NULL;
+	}
 
 	CPythonApplication::Instance().RequestScreenshot(szPath);
 	return Py_BuildValue("i", 1);
