@@ -170,3 +170,86 @@ endforeach()
 if(TARGET openmt2 AND TARGET client_application)
     target_link_libraries(openmt2 PRIVATE client_application)
 endif()
+
+# --- E06 serverless testroom (opt-in) ----------------------------------------
+# The testroom harness (driver, pack, CI runner) lives in its own repository.
+# Point E06_TESTROOM_HARNESS at a checkout to expose the suite to CTest; with
+# the variable empty the build is unchanged.  The tests skip (exit 77) when the
+# harness checkout has no ci/ runner yet.
+set(E06_TESTROOM_HARNESS "" CACHE PATH
+    "e06-testroom harness checkout (enables the E06 CTest tests)")
+set(E06_TESTROOM_GOLDEN_DIR "$ENV{HOME}/openmt2/test-results/e06-golden" CACHE PATH
+    "E06 testroom reference goldens (one <scenario>.png per scenario)")
+set(E06_TESTROOM_STDLIB "$ENV{HOME}/openmt2/test-results/e06-run/lib_real" CACHE PATH
+    "CPython 2.7 stdlib used by the E06 testroom")
+set(E06_TESTROOM_RUN_DIR "" CACHE PATH
+    "E06 testroom run dir (default: <build>/e06-run-<label>)")
+set(E06_TESTROOM_SCENARIOS "" CACHE STRING
+    "Space-separated scenario list for e06_testroom_run (default: the runner's six)")
+set(E06_TESTROOM_TIMEOUT 40 CACHE STRING
+    "Per-scenario timeout in seconds for the E06 testroom (E06_TIMEOUT)")
+set(E06_TESTROOM_BUILD "" CACHE PATH
+    "Client binary under test for the E06 testroom (default: <build>/openmt2)")
+option(E06_TESTROOM_HEADLESS
+    "Run the E06 testroom through <harness>/ci/e06_ci_headless.sh" OFF)
+
+if(BUILD_TESTS AND E06_TESTROOM_HARNESS AND TARGET openmt2)
+    set(_e06_label "gl")
+    if(DEFINED NEOETER_RENDERER AND NOT NEOETER_RENDERER STREQUAL "")
+        string(TOLOWER "${NEOETER_RENDERER}" _e06_label)
+    endif()
+
+    # e06_ci.sh takes --label NAME; the headless wrapper takes the label
+    # positionally: e06_ci_headless.sh <gl|vk|gles> [e06_ci.sh options...].
+    if(E06_TESTROOM_HEADLESS)
+        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/e06_ci_headless.sh")
+        set(_e06_label_args "${_e06_label}")
+    else()
+        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/e06_ci.sh")
+        set(_e06_label_args --label "${_e06_label}")
+    endif()
+    if(NOT EXISTS "${_e06_runner}")
+        message(WARNING "E06 testroom: ${_e06_runner} not found; the e06_testroom tests will skip (exit 77)")
+    endif()
+
+    if(E06_TESTROOM_RUN_DIR)
+        set(_e06_run_dir "${E06_TESTROOM_RUN_DIR}")
+    else()
+        set(_e06_run_dir "${CMAKE_BINARY_DIR}/e06-run-${_e06_label}")
+    endif()
+
+    # The harness runner reads its knobs from the environment.
+    if(E06_TESTROOM_BUILD)
+        set(_e06_build "${E06_TESTROOM_BUILD}")
+    else()
+        set(_e06_build "${CMAKE_BINARY_DIR}/openmt2")
+    endif()
+
+    set(_e06_env
+        "E06_BUILD=${_e06_build}"
+        "E06_RUN_DIR=${_e06_run_dir}"
+        "E06_GOLDEN_DIR=${E06_TESTROOM_GOLDEN_DIR}"
+        "E06_STDLIB=${E06_TESTROOM_STDLIB}"
+        "E06_TIMEOUT=${E06_TESTROOM_TIMEOUT}"
+    )
+    set(_e06_helper "${CMAKE_CURRENT_SOURCE_DIR}/cmake/e06_testroom_ctest.sh")
+
+    set(_e06_run_cmd /bin/sh "${_e06_helper}" "${_e06_runner}" ${_e06_label_args} --run-only)
+    if(NOT E06_TESTROOM_SCENARIOS STREQUAL "")
+        list(APPEND _e06_run_cmd --scenarios "${E06_TESTROOM_SCENARIOS}")
+    endif()
+
+    enable_testing()
+    add_test(NAME e06_testroom_selftest
+        COMMAND /bin/sh "${_e06_helper}" "${_e06_runner}"
+                ${_e06_label_args} --selftest-only)
+    add_test(NAME e06_testroom_run COMMAND ${_e06_run_cmd})
+
+    set_tests_properties(e06_testroom_selftest e06_testroom_run PROPERTIES
+        ENVIRONMENT "${_e06_env}"
+        TIMEOUT 300
+        SKIP_RETURN_CODE 77
+        LABELS "e06;integration")
+    set_tests_properties(e06_testroom_run PROPERTIES DEPENDS e06_testroom_selftest)
+    message(STATUS "E06 testroom: CTest tests registered (label ${_e06_label}, runner ${_e06_runner})")
+endif()
