@@ -1,4 +1,5 @@
 #include <Client/UI/Widget/LoadingScreen.h>
+#include <Client/Application/TestroomMode.h>
 
 #include <Neoeter/Platform/Platform.h>
 #include <Neoeter/Platform/Base/Debug.h>
@@ -914,10 +915,11 @@ void LoadingScreen_Show()
 
 bool LoadingScreen_IsNonInteractive()
 {
-	// Automated testroom runs (OPENMT2_TESTROOM=1) must never block on a modal
-	// dialog: startup errors are logged and the process exits with a code.
-	const char* mode = std::getenv("OPENMT2_TESTROOM");
-	return mode != nullptr && mode[0] != '\0' && std::string(mode) != "0";
+	// Automated testroom runs must never block on a modal dialog: startup
+	// errors are logged and the process exits with a code. The value is the
+	// process-wide frozen testroom flag (read once at native startup), the same
+	// value the callback-exit path uses.
+	return OMT2Client::Testroom::Enabled();
 }
 
 void LoadingScreen_ShowError(const char* message)

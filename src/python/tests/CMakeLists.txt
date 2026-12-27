@@ -31,6 +31,13 @@ add_test(NAME test_python_client_api
     COMMAND test_python_client_api
         ${CMAKE_CURRENT_SOURCE_DIR}/data/python_api_client.txt
 )
+# E07 gating: the same pinning in testroom mode (fresh process, mode frozen at
+# startup), where app.Screenshot and wndMgr.Run* exist.
+add_test(NAME test_python_client_api_testroom
+    COMMAND test_python_client_api
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/python_api_client_testroom.txt
+        --testroom
+)
 
 add_executable(test_player_owner
     test_player_owner.cpp

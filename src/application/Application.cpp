@@ -1,6 +1,7 @@
 #include "Client/Application/CLI.h"
 #include "Client/Application/GameSession.h"
 #include "Client/Application/PackFileSource.h"
+#include "Client/Application/TestroomMode.h"
 #include "Client/Game/MapActorFilter.h"
 #include "Client/Python/Utils/PythonUtils.h"
 #include "Client/UI/Widget/LoadingScreen.h"
@@ -23,6 +24,11 @@ namespace OMT2Client::Application
 
 	int Application::Run(const std::string& command)
 	{
+		// E07 gating: OPENMT2_TESTROOM is read once here, at native startup, and
+		// frozen for the process (propagated into the script bindings before any
+		// module is registered).
+		Testroom::InitializeFromEnvironment();
+
 		Initialize();
 
 		CLI arguments(command);
@@ -102,7 +108,9 @@ namespace OMT2Client::Application
 		// and friends, whose result the engine can only log) is a failed scenario
 		// even when the script itself carried on and exited cleanly. Normal
 		// gameplay keeps its exit code and only gets the diagnostic line.
-		if (result == GameSession::Result::Success && std::getenv("OPENMT2_TESTROOM") != nullptr)
+		// The frozen startup value drives this path, the same value as the
+		// loading-screen path.
+		if (result == GameSession::Result::Success && Testroom::Enabled())
 		{
 			const unsigned long failed = Script_GetFailedCallCount();
 			if (failed != 0)

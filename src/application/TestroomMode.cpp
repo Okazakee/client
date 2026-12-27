@@ -1,0 +1,39 @@
+#include <Client/Application/TestroomMode.h>
+
+#include <Neoeter/Python/Bindings/TestroomMode.h>
+
+#include <cstdlib>
+#include <cstring>
+
+namespace OMT2Client::Testroom
+{
+	namespace
+	{
+		// 0 = not initialized yet, 1 = frozen off, 2 = frozen on.
+		int gs_mode = 0;
+
+		bool ReadEnvironment()
+		{
+			const char* value = std::getenv("OPENMT2_TESTROOM");
+			return value != nullptr && value[0] != '\0' && std::strcmp(value, "0") != 0;
+		}
+	}
+
+	bool InitializeFromEnvironment()
+	{
+		if (gs_mode == 0)
+		{
+			const bool enabled = ReadEnvironment();
+			gs_mode = enabled ? 2 : 1;
+			// Propagate the frozen value into the bindings before any module
+			// registration: TestroomMode_Initialize latches it permanently.
+			TestroomMode_Initialize(enabled);
+		}
+		return gs_mode == 2;
+	}
+
+	bool Enabled()
+	{
+		return gs_mode == 2;
+	}
+}

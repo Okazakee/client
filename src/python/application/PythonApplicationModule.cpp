@@ -1,7 +1,9 @@
 #include <Client/UI/StdAfx.h>
 #include <Neoeter/Platform/Port.h>
+#include <Client/Application/TestroomMode.h>
 #include <Client/Feature/Guild/ImageFile.h>
 #include <Client/Python/Application/PythonApplication.h>
+#include <Client/Python/Application/ScreenshotCapture.h>
 #include <Neoeter/Render/Camera.h>
 #include <Neoeter/Platform/RenderBackend.h>
 #include <Neoeter/Platform/Base/ImageLoaderCompat.h>
@@ -351,11 +353,18 @@ PyObject* appRenderGame(PyObject* poSelf, PyObject* poArgs)
 // E06 testroom: arm a frame capture. The frame is written by the next
 // Process() right before it is presented, so the readback sees the frame that
 // the renderer actually produced (after a swap the back buffer is undefined).
+// E07: registered only in testroom mode, and the argument is a relative .tga
+// basename written under <OPENMT2_TESTROOM_RUN_DIR>/captures (confinement
+// enforced at the deferred write, see ScreenshotCapture.h).
 PyObject* appScreenshot(PyObject* poSelf, PyObject* poArgs)
 {
 	char* szPath;
 	if (!PyTuple_GetString(poArgs, 0, &szPath))
 		return Py_BuildException();
+
+	std::string error;
+	if (!OMT2Client::Screenshot::IsValidCaptureName(szPath, &error))
+		return Py_BuildException("app.Screenshot refused: %s", error.c_str());
 
 	CPythonApplication::Instance().RequestScreenshot(szPath);
 	return Py_BuildValue("i", 1);
@@ -1153,7 +1162,6 @@ void initapp()
 			{"GetInfo", appGetInfo, METH_VARARGS, NULL},
 			{"UpdateGame", appUpdateGame, METH_VARARGS, NULL},
 			{"RenderGame", appRenderGame, METH_VARARGS, NULL},
-			{"Screenshot", appScreenshot, METH_VARARGS, NULL},
 			{"Loop", appLoop, METH_VARARGS, NULL},
 			{"Create", appCreate, METH_VARARGS, NULL},
 			{"Process", appProcess, METH_VARARGS, NULL},
@@ -1269,7 +1277,30 @@ void initapp()
 			{NULL, NULL, 0, NULL},
 		};
 
-	PyObject* poModule = Py_InitModule("app", s_methods);
+	// E07 gating: app.Screenshot exists only in testroom mode (the frozen mode
+	// was already propagated into the bindings before this registration); the
+	// normal method table does not contain it. The assembled table is static
+	// so it outlives the module dictionary.
+	static PyMethodDef s_testroomMethods[] =
+		{
+			{"Screenshot", appScreenshot, METH_VARARGS, NULL},
+			{NULL, NULL, 0, NULL},
+		};
+	static PyMethodDef s_enabledMethods[sizeof(s_methods) / sizeof(s_methods[0]) + 1];
+	PyMethodDef* pMethods = s_methods;
+	if (OMT2Client::Testroom::Enabled())
+	{
+		std::size_t uCount = 0;
+		while (s_methods[uCount].ml_name != NULL)
+			++uCount;
+		for (std::size_t i = 0; i < uCount; ++i)
+			s_enabledMethods[i] = s_methods[i];
+		s_enabledMethods[uCount] = s_testroomMethods[0];
+		s_enabledMethods[uCount + 1] = s_methods[uCount];
+		pMethods = s_enabledMethods;
+	}
+
+	PyObject* poModule = Py_InitModule("app", pMethods);
 
 	PyModule_AddIntConstant(poModule, "INFO_ITEM", CPythonApplication::INFO_ITEM);
 	PyModule_AddIntConstant(poModule, "INFO_ACTOR", CPythonApplication::INFO_ACTOR);

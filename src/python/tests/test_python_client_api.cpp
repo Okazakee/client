@@ -1,11 +1,15 @@
 #include <Client/UI/StdAfx.h>
+#include <Client/Application/TestroomMode.h>
 #include <Client/Script/Bindings.h>
 #include <Neoeter/Python/Host/PythonLauncher.h>
+#include <Neoeter/Python/Bindings/TestroomMode.h>
 
 #include <support/PythonApiSnapshot.h>
 #include <support/TestAssert.h>
 
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 
 // Defined by Context.cpp for the client executable, which is not linked
@@ -65,15 +69,78 @@ namespace
 		"wndMgr",
 	};
 
+	// The gated entry points: app.Screenshot and the wndMgr.Run* dispatch.
+	const char* kGatedAppAttributes[] = {"Screenshot"};
+	const char* kGatedWindowManagerAttributes[] = {
+		"RunKeyDown", "RunKeyUp", "RunMouseMove",
+		"RunMouseLeftButtonDown", "RunMouseLeftButtonUp"};
+
+	void CheckSurface(const char* moduleName, const char* const* names, std::size_t count,
+					  bool present)
+	{
+		PyObject* module = PyImport_ImportModule(moduleName);
+		TEST_ASSERT_MSG(module != NULL, "module did not import");
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			PyObject* attribute = PyObject_GetAttrString(module, names[i]);
+			if (present)
+			{
+				TEST_ASSERT_MSG(attribute != NULL,
+								"testroom mode must expose the gated attribute");
+				Py_DECREF(attribute);
+			}
+			else
+			{
+				// Absent from the method table: the lookup itself fails with a
+				// real AttributeError, exactly as a pack script sees it.
+				TEST_ASSERT_MSG(attribute == NULL &&
+									PyErr_ExceptionMatches(PyExc_AttributeError),
+								"normal mode must not expose the gated attribute");
+				PyErr_Clear();
+			}
+		}
+		Py_DECREF(module);
+	}
+
 } // namespace
 
 // Boot the full client interpreter headless, register every module from
-// the client module table and pin the exposed API surface.
+// the client module table and pin the exposed API surface.  The two surfaces
+// are pinned in fresh processes:
+//   test_python_client_api <golden>              normal mode (default)
+//   test_python_client_api <golden> --testroom    testroom mode, frozen at startup
 int main(int argc, char** argv)
 {
-	TEST_ASSERT_MSG(argc == 2, "usage: test_python_client_api <golden>");
+	TEST_ASSERT_MSG(argc == 2 || argc == 3,
+					"usage: test_python_client_api <golden> [--testroom]");
+	const bool testroom = argc == 3 && std::strcmp(argv[2], "--testroom") == 0;
+	TEST_ASSERT_MSG(argc == 2 || testroom, "unknown option (only --testroom is accepted)");
 
 	TEST_SECTION("UserInterface embedded interpreter");
+
+	// E07 gating: the test entry point initializes the mode the same way the
+	// client does at native startup, before any module registration.  The mode
+	// is read once from the environment and frozen; the gated modules are
+	// registered only afterwards.
+	if (testroom)
+		setenv("OPENMT2_TESTROOM", "1", 1);
+	else
+		unsetenv("OPENMT2_TESTROOM");
+	const bool frozen = OMT2Client::Testroom::InitializeFromEnvironment();
+	TEST_ASSERT_MSG(frozen == testroom, "the mode did not follow OPENMT2_TESTROOM");
+	TEST_ASSERT_MSG(TestroomMode_IsEnabled() == testroom,
+					"the frozen mode was not propagated into the bindings");
+	// Frozen: a later environment change cannot flip the value.
+	if (testroom)
+		unsetenv("OPENMT2_TESTROOM");
+	else
+		setenv("OPENMT2_TESTROOM", "1", 1);
+	TEST_ASSERT_MSG(OMT2Client::Testroom::InitializeFromEnvironment() == testroom &&
+						OMT2Client::Testroom::Enabled() == testroom,
+					"the mode changed after startup (second environment read)");
+	TEST_PASS(testroom ? "testroom mode frozen and propagated at startup"
+					   : "normal mode frozen at startup");
+
 	CPythonLauncher launcher;
 	TEST_ASSERT_MSG(launcher.Create("test.python.client"),
 					"CPythonLauncher::Create failed");
@@ -81,10 +148,19 @@ int main(int argc, char** argv)
 
 	RegisterClientModules();
 
+	CheckSurface("app", kGatedAppAttributes,
+				 sizeof(kGatedAppAttributes) / sizeof(kGatedAppAttributes[0]), testroom);
+	CheckSurface("wndMgr", kGatedWindowManagerAttributes,
+				 sizeof(kGatedWindowManagerAttributes) / sizeof(kGatedWindowManagerAttributes[0]),
+				 testroom);
+	TEST_PASS(testroom ? "app.Screenshot and wndMgr.Run* present in testroom mode"
+					   : "app.Screenshot and wndMgr.Run* absent (AttributeError) in normal mode");
+
 	const std::vector<const char*> modules(
 		kClientModules,
 		kClientModules + sizeof(kClientModules) / sizeof(kClientModules[0]));
-	PythonApiSnapshot::Capture("UserInterface client", modules, argv[1]);
+	PythonApiSnapshot::Capture(testroom ? "UserInterface client testroom" : "UserInterface client",
+							   modules, argv[1]);
 
 	TEST_PASS("every client module imports");
 	return 0;
