@@ -83,6 +83,7 @@ CPythonApplication::CPythonApplication() : m_poMouseHandler(NULL),
 
 	m_iPort = 0;
 	m_iFPS = 60;
+	m_bTestroomCaptureFailure = false;
 
 	// The window is created shown by the SDL path on every target, so start
 	// active and not minimized. Wine never synthesizes the initial WM_SIZE
@@ -870,6 +871,8 @@ bool CPythonApplication::Process()
 						TraceError("[testroom] frame captured %s/%s (%ux%u)",
 								   OMT2Client::Screenshot::CaptureDirectoryName, name.c_str(),
 								   m_dwWidth, m_dwHeight);
+					else
+						m_bTestroomCaptureFailure = true;
 				}
 
 				LoadingScreen_RenderFadeIn();

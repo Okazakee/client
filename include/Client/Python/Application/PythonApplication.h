@@ -74,6 +74,10 @@ class CPythonApplication : public CMSApplication, public CInputKeyboard, public 
 		// E06 testroom: arm a frame capture; the next Process() writes the
 		// frame through the render backends readback just before presenting.
 		void RequestScreenshot(const char* path);
+		// E07 R1-03: true when a deferred testroom frame capture was refused
+		// (existing target, symlink, write error); the testroom exit path
+		// counts it as a failed scenario (exit 3).
+		bool HasTestroomCaptureFailure() const { return m_bTestroomCaptureFailure; }
 		void GetMousePosition(POINT* ppt);
 
 		static CPythonApplication& Instance()
@@ -285,6 +289,7 @@ class CPythonApplication : public CMSApplication, public CInputKeyboard, public 
 		// Connect Data
 		std::string m_strIP;
 		std::string m_strScreenshotPath;
+		bool m_bTestroomCaptureFailure;
 		int m_iPort;
 
 		static CPythonApplication* ms_pInstance;

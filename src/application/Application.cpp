@@ -113,9 +113,13 @@ namespace OMT2Client::Application
 		if (result == GameSession::Result::Success && Testroom::Enabled())
 		{
 			const unsigned long failed = Script_GetFailedCallCount();
-			if (failed != 0)
+			const bool captureFailed = pythonApplication->HasTestroomCaptureFailure();
+			if (failed != 0 || captureFailed)
 			{
-				TraceError("[testroom] %lu script callback failure(s); the scenario is not successful", failed);
+				if (failed != 0)
+					TraceError("[testroom] %lu script callback failure(s); the scenario is not successful", failed);
+				if (captureFailed)
+					TraceError("[testroom] a deferred frame capture was refused; the scenario is not successful");
 				return 3;
 			}
 		}
