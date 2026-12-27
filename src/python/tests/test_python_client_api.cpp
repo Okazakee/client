@@ -3,6 +3,7 @@
 #include <Client/Script/Bindings.h>
 #include <Neoeter/Python/Host/PythonLauncher.h>
 #include <Neoeter/Python/Bindings/TestroomMode.h>
+#include <Neoeter/Python/Bindings/PythonWindowManager.h>
 
 #include <support/PythonApiSnapshot.h>
 #include <support/TestAssert.h>
@@ -73,7 +74,7 @@ namespace
 	const char* kGatedAppAttributes[] = {"Screenshot"};
 	const char* kGatedWindowManagerAttributes[] = {
 		"RunKeyDown", "RunKeyUp", "RunMouseMove",
-		"RunMouseLeftButtonDown", "RunMouseLeftButtonUp"};
+		"RunMouseLeftButtonDown", "RunMouseLeftButtonUp", "RunFocusLost"};
 
 	void CheckSurface(const char* moduleName, const char* const* names, std::size_t count,
 					  bool present)
@@ -117,6 +118,10 @@ int main(int argc, char** argv)
 	TEST_ASSERT_MSG(argc == 2 || testroom, "unknown option (only --testroom is accepted)");
 
 	TEST_SECTION("UserInterface embedded interpreter");
+
+	// The window manager singleton backs the wndMgr.Register/RunFocusLost
+	// dispatch check in testroom mode (same setup as test_eterpythonlib).
+	UI::CWindowManager windowManager;
 
 	// E07 gating: the test entry point initializes the mode the same way the
 	// client does at native startup, before any module registration.  The mode
@@ -204,6 +209,25 @@ int main(int argc, char** argv)
 		TEST_ASSERT_MSG(leakRc == 0,
 						"app.Screenshot refusal leaked a reference or did not raise RuntimeError");
 		TEST_PASS("app.Screenshot refusal raises RuntimeError without leaking None");
+
+		// E07 D1: the gated focus-loss dispatch reaches the window callback
+		// through the client module table (window script idiom, no setter).
+		const int focusRc = PyRun_SimpleString(
+			"import wndMgr\n"
+			"class FocusWindow(object):\n"
+			"    def __init__(self):\n"
+			"        self.hWnd = wndMgr.Register(self, 'GAME')\n"
+			"        wndMgr.Show(self.hWnd)\n"
+			"        self.lost = 0\n"
+			"    def OnFocusLost(self):\n"
+			"        self.lost += 1\n"
+			"focus_window = FocusWindow()\n"
+			"wndMgr.RunFocusLost()\n"
+			"if focus_window.lost != 1:\n"
+			"    raise AssertionError('RunFocusLost did not reach OnFocusLost')\n");
+		TEST_ASSERT_MSG(focusRc == 0,
+						"wndMgr.RunFocusLost did not reach the window OnFocusLost callback");
+		TEST_PASS("wndMgr.RunFocusLost reaches the window OnFocusLost callback");
 	}
 
 	const std::vector<const char*> modules(

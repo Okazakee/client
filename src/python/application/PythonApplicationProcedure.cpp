@@ -2,6 +2,7 @@
 #include <Client/Python/Application/PythonApplication.h>
 #include <Client/UI/Cursor/SdlCursor.h>
 #include <Client/Application/QuitRequest.h>
+#include <Client/Application/TestroomMode.h>
 #include <Neoeter/Render/Camera.h>
 
 static int gs_nMouseCaptureRef = 0;
@@ -56,6 +57,14 @@ intptr_t CPythonApplication::WindowProcedure(PlatformWindow hWnd, uint32_t uiMsg
 			}
 			else
 			{
+				// E07 D1 (gated): OS focus loss. Keyboard key-up edges come
+				// from UpdateKeyboard, but SDL synthesises no mouse button-up,
+				// so notify the testroom window script through the gated
+				// dispatch. Uses the frozen startup value: normal mode is
+				// untouched and wndMgr.RunFocusLost does not exist there.
+				if (OMT2Client::Testroom::Enabled())
+					UI::CWindowManager::Instance().RunFocusLost();
+
 				m_SoundManager.SaveVolume();
 
 				//////////////////
