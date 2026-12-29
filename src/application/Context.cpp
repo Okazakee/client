@@ -1,29 +1,25 @@
 #include <Client/Application/Context.h>
+#include <Neoeter/Platform/Port.h>
 
 #ifdef _DEBUG
 #include <crtdbg.h>
 #endif
 
-#include <cstring>
-
 bool __IS_TEST_SERVER_MODE__ = false;
 
-namespace
+namespace OMT2Client::Application
 {
-	char gs_errorString[512] = "";
-}
+	char error_string[512] = "";
 
-namespace Neoeter
-{
-	Context::Context() : m_instance(reinterpret_cast<HINSTANCE>(GetModuleHandle(NULL)))
+	Context::Context() : instance(Neoeter::Platform::ModuleHandle())
 	{
 	}
 
 	Context::~Context() = default;
 
-	HINSTANCE Context::Instance() const
+	PlatformInstance Context::Instance() const
 	{
-		return m_instance;
+		return instance;
 	}
 
 	bool Context::IsDebug()
@@ -37,11 +33,7 @@ namespace Neoeter
 
 	bool Context::IsLinux()
 	{
-#ifdef OPENMT2_PLATFORM_LINUX
-		return true;
-#else
-		return false;
-#endif
+		return Neoeter::Platform::IsLinux();
 	}
 
 	bool Context::IsDistribute()
@@ -81,32 +73,23 @@ namespace Neoeter
 
 	int Context::CompilerVersion()
 	{
-#ifdef _MSC_VER
-		return _MSC_VER;
-#else
-		return 1900;
-#endif
+		return Neoeter::Platform::CompilerVersion();
 	}
 
 	void Context::SetErrorString(const char* error)
 	{
 		if (error == nullptr)
 		{
-			gs_errorString[0] = '\0';
+			error_string[0] = '\0';
 			return;
 		}
 
-		strncpy(gs_errorString, error, sizeof(gs_errorString) - 1);
-		gs_errorString[sizeof(gs_errorString) - 1] = '\0';
+		strncpy(error_string, error, sizeof(error_string) - 1);
+		error_string[sizeof(error_string) - 1] = '\0';
 	}
 
 	const char* Context::ErrorString()
 	{
-		return gs_errorString;
+		return error_string;
 	}
-}
-
-void ApplicationSetErrorString(const char* szErrorString)
-{
-	Neoeter::Context::SetErrorString(szErrorString);
 }

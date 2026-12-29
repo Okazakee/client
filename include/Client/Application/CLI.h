@@ -1,12 +1,15 @@
 #pragma once
 
-#include <Platform/Platform.h>
+#include <Neoeter/Platform/Platform.h>
 
 #include <string>
 
-namespace Neoeter
+namespace OMT2Client::Application
 {
-	class CommandLine
+	/**
+	 * @brief Command line helper class.
+	 */
+	class CLI
 	{
 		public:
 			enum class Result
@@ -16,11 +19,11 @@ namespace Neoeter
 				InvalidArguments,
 			};
 
-			explicit CommandLine(const std::string& commandLine);
-			~CommandLine();
+			explicit CLI(const std::string& commandLine);
+			~CLI();
 
-			CommandLine(const CommandLine&) = delete;
-			CommandLine& operator=(const CommandLine&) = delete;
+			CLI(const CLI&) = delete;
+			CLI& operator=(const CLI&) = delete;
 
 			Result Process();
 
@@ -29,9 +32,6 @@ namespace Neoeter
 
 		private:
 			std::string NormalizePythonCommandLine() const;
-			void WriteRevisionFile() const;
-			void WriteLocaleFile() const;
-			void PrintVersionBanner() const;
 
 			std::string m_commandLine;
 			std::string m_pythonCommandLine;
@@ -39,4 +39,16 @@ namespace Neoeter
 			int m_count;
 			bool m_pauseBeforeScript;
 	};
+
+	/**
+	 * @brief Parses argv-style command line to std::string
+	 *
+	 * Joins the arguments into a single string and return the
+	 * string result.
+	 *
+	 * @param argc Number of entries in @p argv including the program name.
+	 * @param argv Null-terminated argument vector.
+	 * @return string concat result.
+	 */
+	std::string ParseArgcArgv(int argc, char** argv);
 }

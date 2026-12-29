@@ -1,12 +1,12 @@
 #include <Client/UI/StdAfx.h>
-#include <Client/UI/AffectFlagContainer.h>
-#include <Client/UI/InsultChecker.h>
-#include <Client/UI/PythonSystem.h>
-#include <Client/UI/Packet.h>
-#include <Client/UI/GameType.h>
-#include <Client/UI/QuitRequest.h>
+#include <Client/Game/AffectFlagContainer.h>
+#include <Client/Feature/Chat/InsultChecker.h>
+#include <Client/Python/System/PythonSystem.h>
+#include <Client/Game/Packet.h>
+#include <Client/Game/Affects.h>
+#include <Client/Application/QuitRequest.h>
 #include <Neoeter/Audio/SoundManager.h>
-#include <Neoeter/Render/SdlPlatform.h>
+#include <Neoeter/Platform/PlatformWindow.h>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -48,14 +48,14 @@ namespace
 		checker.AppendInsult("spam");
 
 		const char* text1 = "this is badword here";
-		assert(checker.IsInsultIn(text1, (UINT)std::strlen(text1)));
+		assert(checker.IsInsultIn(text1, (uint32_t)std::strlen(text1)));
 
 		const char* text2 = "clean sentence here";
-		assert(!checker.IsInsultIn(text2, (UINT)std::strlen(text2)));
+		assert(!checker.IsInsultIn(text2, (uint32_t)std::strlen(text2)));
 
 		char filterBuf[64];
 		std::strcpy(filterBuf, "hello badword world");
-		checker.FilterInsult(filterBuf, (UINT)std::strlen(filterBuf));
+		checker.FilterInsult(filterBuf, (uint32_t)std::strlen(filterBuf));
 		assert(std::strstr(filterBuf, "badword") == nullptr);
 		assert(std::strstr(filterBuf, "*") != nullptr);
 
@@ -147,8 +147,7 @@ namespace
 	{
 		// The client hides the cursor with a Windows-style do/while loop:
 		//     do { i = ShowCursor(FALSE); } while (i >= 0);
-		// A platform stub that always returns 0 makes that loop infinite, which
-		// used to hang the logo-close path before the login window could open.
+		// A platform stub that always returns 0 makes that loop infinite.
 		int guard = 0;
 		int count = 0;
 		do {
@@ -171,7 +170,7 @@ namespace
 
 	void test_packet_structure_alignment()
 	{
-		static_assert(sizeof(LONG) == 4, "LONG must be 4 bytes");
+		static_assert(sizeof(int32_t) == 4, "int32_t must be 4 bytes");
 		static_assert(sizeof(TItemData) == 4 + 1 + 4 + 4 + 4 * ITEM_SOCKET_SLOT_MAX_NUM + sizeof(TPlayerItemAttribute) * ITEM_ATTRIBUTE_SLOT_MAX_NUM, "TItemData size check");
 		static_assert(sizeof(TShopItemData) == 4 + 4 + 1 + 1 + 4 * ITEM_SOCKET_SLOT_MAX_NUM + sizeof(TPlayerItemAttribute) * ITEM_ATTRIBUTE_SLOT_MAX_NUM, "TShopItemData size check");
 

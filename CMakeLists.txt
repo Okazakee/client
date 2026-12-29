@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
-project(Client VERSION 0.1.7 LANGUAGES C CXX)
+project(Client VERSION 0.1.8 LANGUAGES C CXX)
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(OPENMT2_CLIENT_VERSION "${PROJECT_VERSION}")
 
-# Game layer: GameLib + UserInterface + CWebBrowser. One header root, one
+# Game layer: GameLib + UserInterface. One header root, one
 # directory per package. Depends on neoeter and neoeter-python.
 
 set(CMAKE_CXX_STANDARD 17)
@@ -134,8 +136,30 @@ if(CLIENT_STANDALONE)
     set(BUILD_TESTING ${BUILD_TESTING_SAVED} CACHE BOOL "" FORCE)
 endif()
 
-# The browser stub has no dependencies; the UI links both.
-foreach(_package IN ITEMS webbrowser game ui utils application)
+# The packages gate their test directories on BUILD_TESTS, which only this
+# top-level project defines.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    option(BUILD_TESTING "Build client tests" ON)
+    set(BUILD_TESTS ${BUILD_TESTING})
+    enable_testing()
+endif()
+
+# Client/Locale/Locale.h #defines the feature macros below, but the codebase
+# reaches that header only through Client/UI/StdAfx.h. Translation units that do
+# not include StdAfx therefore saw a different layout for the classes those
+# macros guard (CPythonPlayer, hence CPythonApplication: 1560 bytes smaller in
+# src/application/Application.cpp than in PythonApplication.cpp), so
+# `new CPythonApplication` under-allocated and every member past the short
+# allocation was written out of bounds. Define them for every client target so
+# the whole binary builds against one layout.
+add_compile_definitions(
+    ENABLE_COSTUME_SYSTEM=1
+    ENABLE_ENERGY_SYSTEM=1
+    ENABLE_DRAGON_SOUL_SYSTEM=1
+    ENABLE_NEW_EQUIPMENT_SYSTEM=1
+)
+
+foreach(_package IN ITEMS protocol gamedata map game session ui script application)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/${_package}/CMakeLists.txt")
         add_subdirectory("src/${_package}" "${CMAKE_BINARY_DIR}/src/${_package}")
     else()
@@ -145,4 +169,87 @@ endforeach()
 
 if(TARGET openmt2 AND TARGET client_application)
     target_link_libraries(openmt2 PRIVATE client_application)
+endif()
+
+# --- E06 serverless testroom (opt-in) ----------------------------------------
+# The testroom harness (driver, pack, CI runner) lives in its own repository.
+# Point E06_TESTROOM_HARNESS at a checkout to expose the suite to CTest; with
+# the variable empty the build is unchanged.  The tests skip (exit 77) when the
+# harness checkout has no ci/ runner yet.
+set(E06_TESTROOM_HARNESS "" CACHE PATH
+    "e06-testroom harness checkout (enables the E06 CTest tests)")
+set(E06_TESTROOM_GOLDEN_DIR "$ENV{HOME}/openmt2/test-results/e06-golden" CACHE PATH
+    "E06 testroom reference goldens (one <scenario>.png per scenario)")
+set(E06_TESTROOM_STDLIB "$ENV{HOME}/openmt2/test-results/e06-run/lib_real" CACHE PATH
+    "CPython 2.7 stdlib used by the E06 testroom")
+set(E06_TESTROOM_RUN_DIR "" CACHE PATH
+    "E06 testroom run dir (default: <build>/e06-run-<label>)")
+set(E06_TESTROOM_SCENARIOS "" CACHE STRING
+    "Space-separated scenario list for e06_testroom_run (default: the runner's six)")
+set(E06_TESTROOM_TIMEOUT 40 CACHE STRING
+    "Per-scenario timeout in seconds for the E06 testroom (E06_TIMEOUT)")
+set(E06_TESTROOM_BUILD "" CACHE PATH
+    "Client binary under test for the E06 testroom (default: <build>/openmt2)")
+option(E06_TESTROOM_HEADLESS
+    "Run the E06 testroom through <harness>/ci/e06_ci_headless.sh" OFF)
+
+if(BUILD_TESTS AND E06_TESTROOM_HARNESS AND TARGET openmt2)
+    set(_e06_label "gl")
+    if(DEFINED NEOETER_RENDERER AND NOT NEOETER_RENDERER STREQUAL "")
+        string(TOLOWER "${NEOETER_RENDERER}" _e06_label)
+    endif()
+
+    # e06_ci.sh takes --label NAME; the headless wrapper takes the label
+    # positionally: e06_ci_headless.sh <gl|vk|gles> [e06_ci.sh options...].
+    if(E06_TESTROOM_HEADLESS)
+        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/e06_ci_headless.sh")
+        set(_e06_label_args "${_e06_label}")
+    else()
+        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/e06_ci.sh")
+        set(_e06_label_args --label "${_e06_label}")
+    endif()
+    if(NOT EXISTS "${_e06_runner}")
+        message(WARNING "E06 testroom: ${_e06_runner} not found; the e06_testroom tests will skip (exit 77)")
+    endif()
+
+    if(E06_TESTROOM_RUN_DIR)
+        set(_e06_run_dir "${E06_TESTROOM_RUN_DIR}")
+    else()
+        set(_e06_run_dir "${CMAKE_BINARY_DIR}/e06-run-${_e06_label}")
+    endif()
+
+    # The harness runner reads its knobs from the environment.
+    if(E06_TESTROOM_BUILD)
+        set(_e06_build "${E06_TESTROOM_BUILD}")
+    else()
+        set(_e06_build "${CMAKE_BINARY_DIR}/openmt2")
+    endif()
+
+    set(_e06_env
+        "E06_BUILD=${_e06_build}"
+        "E06_RUN_DIR=${_e06_run_dir}"
+        "E06_GOLDEN_DIR=${E06_TESTROOM_GOLDEN_DIR}"
+        "E06_STDLIB=${E06_TESTROOM_STDLIB}"
+        "E06_TIMEOUT=${E06_TESTROOM_TIMEOUT}"
+    )
+    set(_e06_helper "${CMAKE_CURRENT_SOURCE_DIR}/cmake/e06_testroom_ctest.sh")
+
+    set(_e06_run_cmd /bin/sh "${_e06_helper}" "${_e06_runner}" ${_e06_label_args} --run-only)
+    if(NOT E06_TESTROOM_SCENARIOS STREQUAL "")
+        list(APPEND _e06_run_cmd --scenarios "${E06_TESTROOM_SCENARIOS}")
+    endif()
+
+    enable_testing()
+    add_test(NAME e06_testroom_selftest
+        COMMAND /bin/sh "${_e06_helper}" "${_e06_runner}"
+                ${_e06_label_args} --selftest-only)
+    add_test(NAME e06_testroom_run COMMAND ${_e06_run_cmd})
+
+    set_tests_properties(e06_testroom_selftest e06_testroom_run PROPERTIES
+        ENVIRONMENT "${_e06_env}"
+        TIMEOUT 300
+        SKIP_RETURN_CODE 77
+        LABELS "e06;integration")
+    set_tests_properties(e06_testroom_run PROPERTIES DEPENDS e06_testroom_selftest)
+    message(STATUS "E06 testroom: CTest tests registered (label ${_e06_label}, runner ${_e06_runner})")
 endif()

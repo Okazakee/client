@@ -1,5 +1,13 @@
 #pragma once
 
+#include <Neoeter/Render/GrpScreen.h>
+#include <Neoeter/Platform/DirectXMathCompat.h>
+#include <Client/Game/FlyingData.h>
+
+#include <cstdint>
+#include <deque>
+#include <utility>
+
 class CFlyTrace : public CScreen
 {
 	public:
@@ -26,7 +34,7 @@ class CFlyTrace : public CScreen
 		// LPDIRECT3DTEXTURE9 m_lpTexture;
 
 		bool m_bRectShape;
-		DWORD m_dwColor;
+		uint32_t m_dwColor;
 		float m_fSize;
 		float m_fTailLength;
 

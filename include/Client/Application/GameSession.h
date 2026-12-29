@@ -1,17 +1,17 @@
 #pragma once
 
 #include <Client/Application/PlatformRuntime.h>
-#include <Client/Application/PythonRuntime.h>
+#include <Client/Script/ScriptHost.h>
 
-namespace Neoeter
+namespace OMT2Client::Application
 {
-	class CommandLine;
+	class CLI;
 	class Context;
 }
 
 class CPythonApplication;
 
-namespace Neoeter
+namespace OMT2Client::Application
 {
 	class GameSession
 	{
@@ -29,7 +29,7 @@ namespace Neoeter
 			GameSession(const GameSession&) = delete;
 			GameSession& operator=(const GameSession&) = delete;
 
-			Result Run(const CommandLine& arguments);
+			Result Run(const CLI& arguments);
 
 		private:
 			bool Prepare();
@@ -38,6 +38,6 @@ namespace Neoeter
 			Context& m_context;
 			CPythonApplication& m_application;
 			PlatformRuntime m_platform;
-			PythonRuntime m_python;
+			OMT2Client::Script::ScriptHost m_script;
 	};
 }

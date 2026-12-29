@@ -1,88 +1,48 @@
-#include <Client/Application/Application.h>
+#include "Client/Application/CLI.h"
+#include "Client/Application/GameSession.h"
+#include "Client/Application/PackFileSource.h"
+#include "Client/Application/TestroomMode.h"
+#include "Client/Game/MapActorFilter.h"
+#include "Client/Python/Utils/PythonUtils.h"
+#include "Client/UI/Widget/LoadingScreen.h"
+#include "Neoeter/IO/EterPackManager.h"
+#include "Client/Application/Application.h"
+#include "Neoeter/Script/Script.h"
 
-#include <Client/Application/CLI.h>
-#include <Client/Application/Context.h>
-#include <Client/Application/GameSession.h>
+#include <cstdlib>
 
-#include <Client/UI/StdAfx.h>
-
-#include <Client/UI/LoadingScreen.h>
-#include <Client/UI/Locale.h>
-#include <Client/UI/PythonApplication.h>
-#include <Client/Utils/PythonUtils.h>
-#include <Client/WebBrowser/CWebBrowser.h>
-#include <Neoeter/IO/EterPackManager.h>
-#include <Neoeter/Platform/Base/Debug.h>
-#include <Neoeter/Platform/Base/lzo.h>
-#include <Neoeter/Render/MSWindow.h>
-#include <Neoeter/Render/Util.h>
-
-#include <cstddef>
-#include <cstdint>
-#include <vector>
-
-extern bool Platform_GetImageInfo(const void* data, size_t size, uint32_t* outW, uint32_t* outH, uint32_t* outFormat);
-extern bool Platform_DecodeImage(const void* data, size_t size, uint32_t* outW, uint32_t* outH, std::vector<uint8_t>& outPixels);
-void* g_pForceLinkImageLoader[] = {
-	(void*)&Platform_GetImageInfo,
-	(void*)&Platform_DecodeImage};
-
-#ifndef OPENMT2_PLATFORM_LINUX
-extern "C"
+namespace OMT2Client::Application
 {
-#if defined(_MSC_VER)
-	extern int32_t _fltused;
-	volatile int32_t _AVOID_FLOATING_POINT_LIBRARY_BUG = _fltused;
-#endif
-	__declspec(dllexport) uint32_t NvOptimusEnablement = 0x00000001;
-	__declspec(dllexport) int32_t AmdPowerXpressRequestHighPerformance = 1;
-};
-#endif
-
-namespace Neoeter
-{
-	Application::Application() : m_context(), m_pythonApplication()
-	{
-	}
-
+	Application::Application() : context(), pythonApplication() {}
 	Application::~Application() = default;
 
 	int Application::Run(int argc, char** argv)
 	{
-		std::string commandLine;
-		for (int i = 1; i < argc; ++i)
-		{
-			if (i > 1)
-				commandLine += ' ';
-
-			commandLine += argv[i];
-		}
-
-		return Run(commandLine);
+		std::string command = ParseArgcArgv(argc, argv);
+		return Run(command);
 	}
 
-	/**
-	 * OpenMT2 Client Application Entry point
-	 * Initialize components
-	 * Parses CLI arguments
-	 */
-	int Application::Run(const std::string& commandLine)
+	int Application::Run(const std::string& command)
 	{
+		// E07 gating: OPENMT2_TESTROOM is read once here, at native startup, and
+		// frozen for the process (propagated into the script bindings before any
+		// module is registered).
+		Testroom::InitializeFromEnvironment();
+
 		Initialize();
 
-		CommandLine arguments(commandLine);
-		const CommandLine::Result commandLineResult = arguments.Process();
-		if (commandLineResult == CommandLine::Result::ExitSuccess)
+		CLI arguments(command);
+		const CLI::Result command_result = arguments.Process();
+		if (command_result == CLI::Result::ExitSuccess)
 			return 0;
 
-		if (commandLineResult == CommandLine::Result::InvalidArguments)
+		if (command_result == CLI::Result::InvalidArguments)
 		{
 			TraceError("Invalid arguments");
 			return 1;
 		}
 
 		const int result = RunGame(arguments);
-
 		Shutdown();
 
 		if (Context::ErrorString()[0] != '\0')
@@ -93,8 +53,6 @@ namespace Neoeter
 
 	void Application::Initialize()
 	{
-		Context::EnableDebugHeapChecks();
-
 		SetDefaultCodePage(LocaleService_GetCodePage());
 
 		if (Context::IsDebug() || Context::IsLinux())
@@ -103,17 +61,19 @@ namespace Neoeter
 		OpenLogFile(true);
 	}
 
-	int Application::RunGame(const CommandLine& arguments)
+	int Application::RunGame(const CLI& arguments)
 	{
-		WebBrowser_Startup(m_context.Instance());
-
 		static CLZO s_lzo;
 		static CEterPackManager s_eterPackManager;
+		static CPackFileSource s_packFileSource;
 
-		m_pythonApplication.reset(new CPythonApplication);
-		m_pythonApplication->Initialize(m_context.Instance());
+		SetGameDataFileSource(&s_packFileSource);
+		Map::SetActorBlockerPredicate(&IsMapBuildingActor);
 
-		if (!m_pythonApplication->CreateStartupWindow())
+		pythonApplication.reset(new CPythonApplication);
+		pythonApplication->Initialize(context.Instance());
+
+		if (!pythonApplication->CreateStartupWindow())
 		{
 			LoadingScreen_ShowError("Could not create the game window.");
 			return 1;
@@ -125,28 +85,51 @@ namespace Neoeter
 		if (!Utils::Python::CheckPythonLibraryFilenames())
 		{
 			LoadingScreen_ShowError("The CPython 2.7 standard library is missing.\n\nExpected the Python files in the 'lib' directory next to the client.");
-			LogBoxf("Python Library file not exist.");
-			m_pythonApplication->CMSWindow::Destroy();
+			if (LoadingScreen_IsNonInteractive())
+				TraceError("[testroom] startup error: the CPython 2.7 library is missing (expected 'lib' next to the client)");
+			else
+				LogBoxf("Python Library file not exist.");
+			pythonApplication->CMSWindow::Destroy();
 			return 1;
 		}
 
-		GameSession session(m_context, *m_pythonApplication);
+		GameSession session(context, *pythonApplication);
 		const GameSession::Result result = session.Run(arguments);
 
 		if (result == GameSession::Result::Aborted)
 		{
-			m_pythonApplication->CMSWindow::Destroy();
+			pythonApplication->CMSWindow::Destroy();
 			return 1;
 		}
 
-		m_pythonApplication->Destroy();
+		pythonApplication->Destroy();
+
+		// Testroom automation: a script callback that raised (a window OnRender
+		// and friends, whose result the engine can only log) is a failed scenario
+		// even when the script itself carried on and exited cleanly. Normal
+		// gameplay keeps its exit code and only gets the diagnostic line.
+		// The frozen startup value drives this path, the same value as the
+		// loading-screen path.
+		if (result == GameSession::Result::Success && Testroom::Enabled())
+		{
+			const unsigned long failed = Script_GetFailedCallCount();
+			const bool captureFailed = pythonApplication->HasTestroomCaptureFailure();
+			if (failed != 0 || captureFailed)
+			{
+				if (failed != 0)
+					TraceError("[testroom] %lu script callback failure(s); the scenario is not successful", failed);
+				if (captureFailed)
+					TraceError("[testroom] a deferred frame capture was refused; the scenario is not successful");
+				return 3;
+			}
+		}
+
 		return result == GameSession::Result::Success ? 0 : 1;
 	}
 
 	void Application::Shutdown()
 	{
-		WebBrowser_Cleanup();
-		::CoUninitialize();
-		m_pythonApplication.reset();
+		SetGameDataFileSource(NULL);
+		pythonApplication.reset();
 	}
 }

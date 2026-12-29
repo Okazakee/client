@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Client/UI/AbstractSingleton.h>
+#include <Client/Utils/AbstractSingleton.h>
 
 class CInstanceBase;
 
@@ -11,5 +11,5 @@ class IAbstractCharacterManager : public TAbstractSingleton<IAbstractCharacterMa
 		virtual ~IAbstractCharacterManager() {}
 
 		virtual void Destroy() = 0;
-		virtual CInstanceBase* GetInstancePtr(DWORD dwVID) = 0;
+		virtual CInstanceBase* GetInstancePtr(uint32_t dwVID) = 0;
 };

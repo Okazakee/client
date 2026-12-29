@@ -1,13 +1,15 @@
 #include <support/TestAssert.h>
 
-#include <Client/UI/FrameClear.h>
+#include <Client/UI/Widget/FrameClear.h>
 
-// Every GL frame must start from a cleared colour buffer (open-mt2/devkit#137).
+// Every frame must start from a cleared colour buffer, whatever the renderer
+// (GL, GLES, Vulkan or D3D).
 //
 // The Windows build presents through OpenGL like Linux, but the colour clear was
-// compiled only for debug and Linux builds. After a swap the back buffer keeps an
-// older frame, so any screen region the UI leaves undrawn alternates between
-// stale frames: character select flickered after login.
+// compiled only for debug and Linux builds; VK/GLES builds, which do not define
+// OPENMT2_RENDERER_GL, took the depth-only branch too. After a swap the back
+// buffer keeps an older frame, so any screen region the UI leaves undrawn
+// alternates between stale frames: character select flickered after login.
 
 namespace
 {
@@ -36,7 +38,7 @@ namespace
 
 int main()
 {
-	TEST_SECTION("a GL frame clears colour and depth once");
+	TEST_SECTION("a frame clears colour and depth once");
 	{
 		RecordingGraphic graphic;
 		BeginFrameClear(graphic);

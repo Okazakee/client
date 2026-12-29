@@ -1,32 +1,30 @@
 #include <Client/Application/GameSession.h>
-
-#include <Client/UI/StdAfx.h>
-
 #include <Client/Application/CLI.h>
 #include <Client/Application/Context.h>
 #include <Client/Application/Packs.h>
-#include <Client/UI/LoadingScreen.h>
-#include <Client/UI/Locale.h>
-#include <Client/UI/PythonApplication.h>
-#include <Client/UI/PythonBackground.h>
+#include <Client/Python/Host/PythonHostAdapter.h>
+#include <Client/UI/Widget/LoadingScreen.h>
+#include <Client/Python/Application/PythonApplication.h>
+#include <Client/Python/Background/PythonBackground.h>
+#include <Neoeter/IO/EterPackManager.h>
 #include <Neoeter/Platform/Base/Debug.h>
-#include <Neoeter/Render/Util.h>
-#include <Platform/Platform.h>
+#include <Neoeter/Platform/Platform.h>
 
 #include <cstdint>
 #include <cstdlib>
 #include <ctime>
+#include <string>
 
-namespace Neoeter
+namespace OMT2Client::Application
 {
 	GameSession::GameSession(Context& context, CPythonApplication& application)
-		: m_context(context), m_application(application), m_platform(), m_python()
+		: m_context(context), m_application(application), m_platform(), m_script()
 	{
 	}
 
 	GameSession::~GameSession() = default;
 
-	GameSession::Result GameSession::Run(const CommandLine& arguments)
+	GameSession::Result GameSession::Run(const CLI& arguments)
 	{
 		if (!Prepare())
 			return Result::Aborted;
@@ -52,18 +50,39 @@ namespace Neoeter
 		if (arguments.PauseBeforeScript())
 			system("pause");
 
-		const PythonRuntime::Result pythonResult = m_python.Start(arguments.PythonCommandLine());
-		if (pythonResult == PythonRuntime::Result::RuntimeFailure)
-			LoadingScreen_ShowError("Could not initialize the Python runtime.");
+		CEterPackManager::TPackDataPtr manifestData;
+		if (!CEterPackManager::Instance().Get("manifest", manifestData) || !manifestData || manifestData->empty())
+		{
+			LoadingScreen_ShowError("The pack manifest is missing. Check that the pack folder contains 'manifest'.");
+			Cleanup();
+			return Result::Aborted;
+		}
+
+		const std::string manifestText(manifestData->begin(), manifestData->end());
+
+		m_script.RegisterHost("python", &OMT2Client::Python::Host::CreatePythonHost);
+
+		OMT2Client::Script::ScriptContext scriptContext;
+		scriptContext.commandLine = arguments.PythonCommandLine();
+		scriptContext.debug = !Context::IsDistribute();
+
+		const OMT2Client::Script::ScriptHost::Result scriptResult = m_script.Start(manifestText, scriptContext);
+		if (scriptResult != OMT2Client::Script::ScriptHost::Result::Success)
+			TraceError("%s", m_script.LastError().c_str());
+
+		if (scriptResult == OMT2Client::Script::ScriptHost::Result::LoadError)
+			LoadingScreen_ShowError("The pack script failed. Check log.txt.");
+		else if (scriptResult != OMT2Client::Script::ScriptHost::Result::Success)
+			LoadingScreen_ShowError(m_script.LastError().c_str());
 
 		Cleanup();
 
-		return pythonResult == PythonRuntime::Result::Success ? Result::Success : Result::Failure;
+		return scriptResult == OMT2Client::Script::ScriptHost::Result::Success ? Result::Success : Result::Failure;
 	}
 
 	bool GameSession::Prepare()
 	{
-		const DWORD randomSeed = time(NULL) + DWORD((uintptr_t)GetCurrentProcess());
+		const uint32_t randomSeed = time(NULL) + uint32_t((uintptr_t)GetCurrentProcess());
 		srandom(randomSeed);
 		srand(random());
 
@@ -72,10 +91,6 @@ namespace Neoeter
 #ifdef LOCALE_SERVICE_YMIR
 		extern bool g_isScreenShotKey;
 		g_isScreenShotKey = true;
-#endif
-#ifdef LOCALE_SERVICE_VIETNAM_MILD
-		extern BOOL USE_VIETNAM_CONVERT_WEAPON_VNUM;
-		USE_VIETNAM_CONVERT_WEAPON_VNUM = true;
 #endif
 
 		if (_access("perf_game_update.txt", 0) == 0)
@@ -94,6 +109,6 @@ namespace Neoeter
 	{
 		m_application.Clear();
 		m_platform.Shutdown();
-		m_python.Stop();
+		m_script.Stop();
 	}
 }

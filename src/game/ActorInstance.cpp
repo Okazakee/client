@@ -1,6 +1,6 @@
 #include <Client/Game/StdAfx.h>
 #include <Client/Game/ActorInstance.h>
-#include <Client/Game/AreaTerrain.h>
+#include <Client/Map/AreaTerrain.h>
 #include <Client/Game/RaceData.h>
 #include <Neoeter/Model/SpeedTree/CSpeedTreeDirectX.h>
 #include <Neoeter/Model/SpeedTree/SpeedTreeWrapper.h>
@@ -28,30 +28,30 @@ void CActorInstance::INSTANCEBASE_Transform()
 		m_bNeedUpdateCollision = TRUE;
 	}
 
-	// DWORD t2=ELTimer_GetMSec();
+	// uint32_t t2=ELTimer_GetMSec();
 	Update();
-	// DWORD t3=ELTimer_GetMSec();
+	// uint32_t t3=ELTimer_GetMSec();
 	TransformProcess();
-	// DWORD t4=ELTimer_GetMSec();
+	// uint32_t t4=ELTimer_GetMSec();
 	Transform();
-	// DWORD t5=ELTimer_GetMSec();
-	UpdatePointInstance();
-	// DWORD t6=ELTimer_GetMSec();
-	ShakeProcess();
-	// DWORD t7=ELTimer_GetMSec();
+	// uint32_t t5=ELTimer_GetMSec();
+	GetCollisionDetection().UpdatePointInstance();
+	// uint32_t t6=ELTimer_GetMSec();
+	GetBattle().ShakeProcess();
+	// uint32_t t7=ELTimer_GetMSec();
 	UpdateBoundingSphere();
-	// DWORD t8=ELTimer_GetMSec();
+	// uint32_t t8=ELTimer_GetMSec();
 	UpdateAttribute();
 }
 
 /*
 void CActorInstance::TEMP_Update()
 {
-	//DWORD t1=ELTimer_GetMSec();
+	//uint32_t t1=ELTimer_GetMSec();
 	OnUpdate();
-	//DWORD t2=ELTimer_GetMSec();
+	//uint32_t t2=ELTimer_GetMSec();
 	UpdateBoundingSphere();
-	//DWORD t3=ELTimer_GetMSec();
+	//uint32_t t3=ELTimer_GetMSec();
 
 #ifdef __PERFORMANCE_CHECKER__
 	{
@@ -75,24 +75,24 @@ void CActorInstance::TEMP_Update()
 void CActorInstance::OnUpdate()
 {
 #ifdef __PERFORMANCE_CHECKER__
-	DWORD t1 = ELTimer_GetMSec();
+	uint32_t t1 = ELTimer_GetMSec();
 #endif
 	if (!IsParalysis())
 		CGraphicThingInstance::OnUpdate();
 #ifdef __PERFORMANCE_CHECKER__
-	DWORD t2 = ELTimer_GetMSec();
+	uint32_t t2 = ELTimer_GetMSec();
 #endif
 
-	UpdateAttachingInstances();
+	GetAttach().UpdateAttachingInstances();
 
 #ifdef __PERFORMANCE_CHECKER__
-	DWORD t3 = ELTimer_GetMSec();
+	uint32_t t3 = ELTimer_GetMSec();
 #endif
 
 	__BlendAlpha_Update();
 
 #ifdef __PERFORMANCE_CHECKER__
-	DWORD t4 = ELTimer_GetMSec();
+	uint32_t t4 = ELTimer_GetMSec();
 	{
 		static FILE* fp = fopen("perf_actor_update2.txt", "w");
 
@@ -159,7 +159,7 @@ float CActorInstance::__GetAttackSpeed()
 	return m_fAtkSpd;
 }
 
-WORD CActorInstance::__GetCurrentComboType()
+uint16_t CActorInstance::__GetCurrentComboType()
 {
 	if (IsBowMode())
 		return 0;
@@ -171,7 +171,7 @@ WORD CActorInstance::__GetCurrentComboType()
 	return m_wcurComboType;
 }
 
-void CActorInstance::SetComboType(WORD wComboType)
+void CActorInstance::SetComboType(uint16_t wComboType)
 {
 	m_wcurComboType = wComboType;
 }
@@ -188,7 +188,7 @@ void CActorInstance::SetMoveSpeed(float fMovSpd)
 
 	m_fMovSpd = fMovSpd;
 
-	if (__IsMoveMotion())
+	if (GetMotion().__IsMoveMotion())
 	{
 		Stop();
 		Move();
@@ -205,42 +205,42 @@ void CActorInstance::Move()
 {
 	if (m_isWalking)
 	{
-		SetLoopMotion(CRaceMotionData::NAME_WALK, 0.15f, m_fMovSpd);
+		GetMotion().SetLoopMotion(CRaceMotionData::NAME_WALK, 0.15f, m_fMovSpd);
 	}
 	else
 	{
-		SetLoopMotion(CRaceMotionData::NAME_RUN, 0.15f, m_fMovSpd);
+		GetMotion().SetLoopMotion(CRaceMotionData::NAME_RUN, 0.15f, m_fMovSpd);
 	}
 }
 
 void CActorInstance::Stop(float fBlendingTime)
 {
-	__ClearMotion();
-	SetLoopMotion(CRaceMotionData::NAME_WAIT, fBlendingTime);
+	GetMotion().__ClearMotion();
+	GetMotion().SetLoopMotion(CRaceMotionData::NAME_WAIT, fBlendingTime);
 }
 
-void CActorInstance::SetOwner(DWORD dwOwnerVID)
+void CActorInstance::SetOwner(uint32_t dwOwnerVID)
 {
 	m_fOwnerBaseTime = GetLocalTime();
 	m_dwOwnerVID = dwOwnerVID;
 }
 
-void CActorInstance::SetActorType(UINT eType)
+void CActorInstance::SetActorType(uint32_t eType)
 {
 	m_eActorType = eType;
 }
 
-UINT CActorInstance::GetActorType() const
+uint32_t CActorInstance::GetActorType() const
 {
 	return m_eActorType;
 }
 
 bool CActorInstance::IsHandMode()
 {
-	if (CRaceMotionData::MODE_GENERAL == GetMotionMode())
+	if (CRaceMotionData::MODE_GENERAL == GetMotion().GetMotionMode())
 		return true;
 
-	if (CRaceMotionData::MODE_HORSE == GetMotionMode())
+	if (CRaceMotionData::MODE_HORSE == GetMotion().GetMotionMode())
 		return true;
 
 	return false;
@@ -248,7 +248,7 @@ bool CActorInstance::IsHandMode()
 
 bool CActorInstance::IsTwoHandMode()
 {
-	if (CRaceMotionData::MODE_TWOHAND_SWORD == GetMotionMode())
+	if (CRaceMotionData::MODE_TWOHAND_SWORD == GetMotion().GetMotionMode())
 		return true;
 
 	return false;
@@ -256,10 +256,10 @@ bool CActorInstance::IsTwoHandMode()
 
 bool CActorInstance::IsBowMode()
 {
-	if (CRaceMotionData::MODE_BOW == GetMotionMode())
+	if (CRaceMotionData::MODE_BOW == GetMotion().GetMotionMode())
 		return true;
 
-	if (CRaceMotionData::MODE_HORSE_BOW == GetMotionMode())
+	if (CRaceMotionData::MODE_HORSE_BOW == GetMotion().GetMotionMode())
 		return true;
 
 	return false;
@@ -365,83 +365,83 @@ void CActorInstance::Die()
 	if (m_isRealDead)
 		return;
 
-	if (__IsMoveMotion())
+	if (GetMotion().__IsMoveMotion())
 		Stop();
 
 	SetAdvancingRotation(GetRotation());
 
 	if (IsStone())
 	{
-		InterceptOnceMotion(CRaceMotionData::NAME_DEAD);
+		GetMotion().InterceptOnceMotion(CRaceMotionData::NAME_DEAD);
 	}
 	else
 	{
-		if (!__IsDieMotion())
+		if (!GetMotion().__IsDieMotion())
 		{
-			InterceptOnceMotion(CRaceMotionData::NAME_DEAD);
+			GetMotion().InterceptOnceMotion(CRaceMotionData::NAME_DEAD);
 		}
 	}
 
 	m_isRealDead = TRUE;
 }
 
-BOOL CActorInstance::IsSleep()
+int32_t CActorInstance::IsSleep()
 {
 	return m_isSleep;
 }
 
-BOOL CActorInstance::IsParalysis()
+int32_t CActorInstance::IsParalysis()
 {
 	return m_isParalysis;
 }
 
-BOOL CActorInstance::IsFaint()
+int32_t CActorInstance::IsFaint()
 {
 	return m_isFaint;
 }
 
-BOOL CActorInstance::IsResistFallen()
+int32_t CActorInstance::IsResistFallen()
 {
 	return m_isResistFallen;
 }
 
-BOOL CActorInstance::IsMoving()
+int32_t CActorInstance::IsMoving()
 {
-	return __IsMoveMotion();
+	return GetMotion().__IsMoveMotion();
 }
 
-BOOL CActorInstance::IsWaiting()
+int32_t CActorInstance::IsWaiting()
 {
-	return __IsWaitMotion();
+	return GetMotion().__IsWaitMotion();
 }
 
-BOOL CActorInstance::IsDead()
+int32_t CActorInstance::IsDead()
 {
 	return m_isRealDead;
 }
 
-BOOL CActorInstance::IsKnockDown()
+int32_t CActorInstance::IsKnockDown()
 {
-	return __IsKnockDownMotion();
+	return GetMotion().__IsKnockDownMotion();
 }
 
-BOOL CActorInstance::IsDamage()
+int32_t CActorInstance::IsDamage()
 {
-	return __IsDamageMotion();
+	return GetMotion().__IsDamageMotion();
 }
 
-BOOL CActorInstance::IsAttacked()
+int32_t CActorInstance::IsAttacked()
 {
 	if (IsPushing())
 		return TRUE;
 
-	if (__IsDamageMotion())
+	if (GetMotion().__IsDamageMotion())
 		return TRUE;
 
-	if (__IsKnockDownMotion())
+	if (GetMotion().__IsKnockDownMotion())
 		return TRUE;
 
-	if (__IsDieMotion())
+	if (GetMotion().__IsDieMotion())
 		return TRUE;
 
 	return FALSE;
@@ -459,7 +459,7 @@ void CActorInstance::__AccumulationMovement(float fRot)
 {
 	// NOTE - 일단은 WAIT로 미끄러짐 방지
 	//        추후에는 RaceMotionData가 이동되는 모션인지에 대한 Flag를 갖고 있게끔 한다. - [levites]
-	WORD motion = __GetCurrentMotionIndex();
+	uint16_t motion = GetMotion().__GetCurrentMotionIndex();
 	if (CRaceMotionData::NAME_WAIT == motion ||
 		CRaceMotionData::NAME_INTRO_WAIT == motion ||
 		CRaceMotionData::NAME_INTRO_SELECTED == motion ||
@@ -568,10 +568,10 @@ void CActorInstance::Revive()
 	m_isMain = FALSE;
 	m_isResistFallen = FALSE;
 
-	__InitializeCollisionData();
+	GetCollisionDetection().__InitializeCollisionData();
 }
 
-BOOL CActorInstance::IsStun()
+int32_t CActorInstance::IsStun()
 {
 	return m_isStun;
 }
@@ -585,22 +585,22 @@ void CActorInstance::SetWalkMode()
 {
 	m_isWalking = TRUE;
 	if (CRaceMotionData::NAME_RUN == GET_MOTION_INDEX(m_kCurMotNode.dwMotionKey))
-		SetLoopMotion(CRaceMotionData::NAME_WALK, 0.15f, m_fMovSpd);
+		GetMotion().SetLoopMotion(CRaceMotionData::NAME_WALK, 0.15f, m_fMovSpd);
 }
 
 void CActorInstance::SetRunMode()
 {
 	m_isWalking = FALSE;
 	if (CRaceMotionData::NAME_WALK == GET_MOTION_INDEX(m_kCurMotNode.dwMotionKey))
-		SetLoopMotion(CRaceMotionData::NAME_RUN, 0.15f, m_fMovSpd);
+		GetMotion().SetLoopMotion(CRaceMotionData::NAME_RUN, 0.15f, m_fMovSpd);
 }
 
 MOTION_KEY CActorInstance::GetNormalAttackIndex()
 {
-	WORD wMotionIndex;
-	m_pkCurRaceData->GetNormalAttackIndex(GetMotionMode(), &wMotionIndex);
+	uint16_t wMotionIndex;
+	m_pkCurRaceData->GetNormalAttackIndex(GetMotion().GetMotionMode(), &wMotionIndex);
 
-	return MAKE_MOTION_KEY(GetMotionMode(), wMotionIndex);
+	return MAKE_MOTION_KEY(GetMotion().GetMotionMode(), wMotionIndex);
 }
 
 //////////////////////////////////////////////////////////////////
@@ -633,13 +633,13 @@ void CActorInstance::AdjustDynamicCollisionMovement(const CActorInstance* c_pAct
 	// Sphere간 Collision이 생겼을 경우 이전위치로 RollBack하는 방식으로 바꿨다.
 	// 단 BGObject에 대해서만.
 
-	if (isAttacking())
+	if (GetBattle().isAttacking())
 		return;
 
-	UINT uActorType = c_pActorInstance->GetActorType();
+	uint32_t uActorType = c_pActorInstance->GetActorType();
 	if ((uActorType == TYPE_BUILDING) || (uActorType == TYPE_OBJECT) || (uActorType == TYPE_DOOR) || (uActorType == TYPE_STONE))
 	{
-		BlockMovement();
+		GetCollisionDetection().BlockMovement();
 
 		// Movement초기화
 		/*	m_v3Movement = D3DXVECTOR3(0.f,0.f,0.f);
@@ -648,7 +648,7 @@ void CActorInstance::AdjustDynamicCollisionMovement(const CActorInstance* c_pAct
 			for (; itMain != m_BodyPointInstanceList.end(); ++itMain)
 			{
 				CDynamicSphereInstanceVector & c_rMainSphereVector = (*itMain).SphereInstanceVector;
-				for (DWORD i = 0; i < c_rMainSphereVector.size(); ++i)
+				for (uint32_t i = 0; i < c_rMainSphereVector.size(); ++i)
 				{
 					CDynamicSphereInstance & c_rMainSphere = c_rMainSphereVector[i];
 					c_rMainSphere.v3Position =c_rMainSphere.v3LastPosition;
@@ -666,7 +666,7 @@ void CActorInstance::AdjustDynamicCollisionMovement(const CActorInstance* c_pAct
 		for (; itMain != m_BodyPointInstanceList.end(); ++itMain)
 		{
 			CDynamicSphereInstanceVector& c_rMainSphereVector = (*itMain).SphereInstanceVector;
-			for (DWORD i = 0; i < c_rMainSphereVector.size(); ++i)
+			for (uint32_t i = 0; i < c_rMainSphereVector.size(); ++i)
 			{
 				CDynamicSphereInstance& c_rMainSphere = c_rMainSphereVector[i];
 
@@ -717,7 +717,7 @@ void CActorInstance::__AdjustCollisionMovement(const CGraphicObjectInstance* c_p
 	for (; itMain != m_BodyPointInstanceList.end(); ++itMain)
 	{
 		CDynamicSphereInstanceVector& c_rMainSphereVector = (*itMain).SphereInstanceVector;
-		for (DWORD i = 0; i < c_rMainSphereVector.size(); ++i)
+		for (uint32_t i = 0; i < c_rMainSphereVector.size(); ++i)
 		{
 			CDynamicSphereInstance& c_rMainSphere = c_rMainSphereVector[i];
 
@@ -751,7 +751,7 @@ void CActorInstance::__AdjustCollisionMovement(const CGraphicObjectInstance* c_p
 	}
 }
 
-BOOL CActorInstance::IsMovement()
+int32_t CActorInstance::IsMovement()
 {
 	if (m_pkHorse)
 		if (m_pkHorse->IsMovement())
@@ -852,7 +852,7 @@ void CActorInstance::__SetTreePosition(float fx, float fy, float fz)
 
 void CActorInstance::ClearAttachingEffect()
 {
-	__ClearAttachingEffect();
+	GetAttach().__ClearAttachingEffect();
 }
 
 void CActorInstance::Destroy()
@@ -869,7 +869,7 @@ void CActorInstance::Destroy()
 		m_pAttributeInstance = NULL;
 	}
 
-	__ClearAttachingEffect();
+	GetAttach().__ClearAttachingEffect();
 
 	CGraphicThingInstance::Clear();
 
@@ -942,7 +942,7 @@ void CActorInstance::__InitializeMotionData()
 
 	memset(&m_kCurMotNode, 0, sizeof(m_kCurMotNode));
 
-	__ClearCombo();
+	GetBattle().__ClearCombo();
 }
 
 void CActorInstance::__Initialize()
@@ -980,20 +980,54 @@ void CActorInstance::__Initialize()
 	__InitializeRotationData();
 	__InitializeMotionData();
 	__InitializeStateData();
-	__InitializeCollisionData();
+	GetCollisionDetection().__InitializeCollisionData();
 
 	__BlendAlpha_Initialize();
 
 	ClearFlyTargeter();
 }
 
-CActorInstance::CActorInstance()
+CActorInstance::CActorInstance() : m_kMotion(*this),
+								   m_kBattle(*this),
+								   m_kAttach(*this),
+								   m_kRender(*this),
+								   m_kCollisionDetection(*this)
 {
 	__Initialize();
 	m_PhysicsObject.SetActorInstance(this);
 }
 
+CActorInstanceBattle& CActorInstance::GetBattle()
+{
+	return m_kBattle;
+}
+
+CActorInstanceAttach& CActorInstance::GetAttach()
+{
+	return m_kAttach;
+}
+
+CActorInstanceRender& CActorInstance::GetRender()
+{
+	return m_kRender;
+}
+
+CActorInstanceCollisionDetection& CActorInstance::GetCollisionDetection()
+{
+	return m_kCollisionDetection;
+}
+
+CActorInstanceMotion& CActorInstance::GetMotion()
+{
+	return m_kMotion;
+}
+
 CActorInstance::~CActorInstance()
 {
 	Destroy();
+}
+
+void CActorInstance::OnRender()
+{
+	m_kRender.OnRender();
 }

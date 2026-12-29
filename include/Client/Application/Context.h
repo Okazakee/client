@@ -1,10 +1,8 @@
 #pragma once
 
-#include <Platform/Platform.h>
+#include <Neoeter/Platform/Platform.h>
 
-#include <string>
-
-namespace Neoeter
+namespace OMT2Client::Application
 {
 	class Context
 	{
@@ -15,23 +13,19 @@ namespace Neoeter
 			Context(const Context&) = delete;
 			Context& operator=(const Context&) = delete;
 
-			HINSTANCE Instance() const;
-
+			PlatformInstance Instance() const;
 			static bool IsDebug();
 			static bool IsLinux();
 			static bool IsDistribute();
-
 			static bool IsTestServer();
 			static void SetTestServer(bool enabled);
-
+			static void SetErrorString(const char* error);
 			static void EnableDebugHeapChecks();
 			static const char* ClientVersion();
 			static int CompilerVersion();
-
-			static void SetErrorString(const char* error);
 			static const char* ErrorString();
 
 		private:
-			HINSTANCE m_instance;
+			PlatformInstance instance;
 	};
 }

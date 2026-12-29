@@ -14,7 +14,7 @@ void CActorInstance::MotionEventProcess()
 	if (!m_pkCurRaceMotionData)
 		return;
 
-	for (DWORD i = 0; i < m_pkCurRaceMotionData->GetMotionEventDataCount(); ++i)
+	for (uint32_t i = 0; i < m_pkCurRaceMotionData->GetMotionEventDataCount(); ++i)
 	{
 		const CRaceMotionData::TMotionEventData* c_pData;
 		if (!m_pkCurRaceMotionData->GetMotionEventDataPointer(i, &c_pData))
@@ -24,7 +24,7 @@ void CActorInstance::MotionEventProcess()
 	}
 }
 
-void CActorInstance::SoundEventProcess(BOOL bCheckFrequency)
+void CActorInstance::SoundEventProcess(int32_t bCheckFrequency)
 {
 	if (!m_pkCurRaceMotionData)
 		return;
@@ -34,7 +34,7 @@ void CActorInstance::SoundEventProcess(BOOL bCheckFrequency)
 	rkSndMgr.UpdateSoundInstance(m_x, m_y, m_z, m_kCurMotNode.dwcurFrame, c_pkVct_kSndInst, bCheckFrequency);
 }
 
-void CActorInstance::MotionEventProcess(DWORD dwcurFrame, int iIndex, const CRaceMotionData::TMotionEventData* c_pData)
+void CActorInstance::MotionEventProcess(uint32_t dwcurFrame, int iIndex, const CRaceMotionData::TMotionEventData* c_pData)
 {
 	if (c_pData->dwFrame != dwcurFrame)
 		return;
@@ -84,7 +84,7 @@ void CActorInstance::MotionEventProcess(DWORD dwcurFrame, int iIndex, const CRac
 void CActorInstance::__ShowEvent()
 {
 	m_isHiding = FALSE;
-	RestoreRenderMode();
+	GetRender().RestoreRenderMode();
 	SetAlphaValue(1.0f);
 }
 
@@ -95,7 +95,7 @@ void CActorInstance::__HideEvent()
 	SetAlphaValue(0.0f);
 }
 
-BOOL CActorInstance::__IsHiding()
+int32_t CActorInstance::__IsHiding()
 {
 	return m_isHiding;
 }
@@ -127,15 +127,15 @@ void CActorInstance::ProcessMotionEventEffectEvent(const CRaceMotionData::TMotio
 	{
 		if (c_pEffectData->isFollowing)
 		{
-			AttachEffectByID(0,
-							 c_pEffectData->strAttachingBoneName.c_str(),
-							 c_pEffectData->dwEffectIndex,
-							 &c_pEffectData->v3EffectPosition);
+			GetAttach().AttachEffectByID(0,
+										 c_pEffectData->strAttachingBoneName.c_str(),
+										 c_pEffectData->dwEffectIndex,
+										 &c_pEffectData->v3EffectPosition);
 		}
 		else
 		{
 			int iBoneIndex;
-			DWORD dwPartIndex = 0;
+			uint32_t dwPartIndex = 0;
 			if (FindBoneIndex(dwPartIndex, c_pEffectData->strAttachingBoneName.c_str(), &iBoneIndex))
 			{
 				D3DXMATRIX* pBoneMat;
@@ -161,7 +161,7 @@ void CActorInstance::ProcessMotionEventEffectEvent(const CRaceMotionData::TMotio
 	}
 	else
 	{
-		AttachEffectByID(0, NULL, c_pEffectData->dwEffectIndex, &c_pEffectData->v3EffectPosition);
+		GetAttach().AttachEffectByID(0, NULL, c_pEffectData->dwEffectIndex, &c_pEffectData->v3EffectPosition);
 	}
 }
 
@@ -194,7 +194,7 @@ void CActorInstance::ProcessMotionEventEffectToTargetEvent(const CRaceMotionData
 			D3DXVECTOR3 v3Position(c_pEffectToTargetData->v3EffectPosition.x,
 								   c_pEffectToTargetData->v3EffectPosition.y,
 								   c_pEffectToTargetData->v3EffectPosition.z);
-			pTargetInstance->AttachEffectByID(0, NULL, c_pEffectToTargetData->dwEffectIndex, &v3Position);
+			pTargetInstance->GetAttach().AttachEffectByID(0, NULL, c_pEffectToTargetData->dwEffectIndex, &v3Position);
 		}
 		else
 		{
@@ -224,7 +224,7 @@ void CActorInstance::ProcessMotionEventSpecialAttacking(int iMotionEventIndex, c
 
 	m_kSplashArea.SphereInstanceVector.clear();
 	m_kSplashArea.SphereInstanceVector.resize(c_pAttackingData->CollisionData.SphereDataVector.size());
-	for (DWORD i = 0; i < c_pAttackingData->CollisionData.SphereDataVector.size(); ++i)
+	for (uint32_t i = 0; i < c_pAttackingData->CollisionData.SphereDataVector.size(); ++i)
 	{
 		const TSphereData& c_rSphereData = c_pAttackingData->CollisionData.SphereDataVector[i].GetAttribute();
 		CDynamicSphereInstance& rSphereInstance = m_kSplashArea.SphereInstanceVector[i];
@@ -268,7 +268,7 @@ void CActorInstance::ProcessMotionEventFly(const CRaceMotionData::TMotionEventDa
 		{
 			D3DXMATRIX* pBoneMat;
 			int iBoneIndex;
-			DWORD dwPartIndex = 0;
+			uint32_t dwPartIndex = 0;
 
 			if (FindBoneIndex(dwPartIndex, c_pFlyData->strAttachingBoneName.c_str(), &iBoneIndex))
 				if (GetBoneMatrix(dwPartIndex, iBoneIndex, &pBoneMat))

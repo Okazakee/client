@@ -2,7 +2,7 @@
 #include <Neoeter/Render/GrpMath.h>
 #include <Neoeter/Effect/EffectManager.h>
 
-#include <Client/Game/MapManager.h>
+#include <Client/Map/MapManager.h>
 
 #include <Client/Game/FlyingData.h>
 #include <Client/Game/FlyTrace.h>
@@ -77,7 +77,7 @@ void CFlyingInstance::BuildAttachInstance()
 				CEffectManager& rem = CEffectManager::Instance();
 				TAttachEffectInstance aei;
 
-				DWORD dwCRC = GetCaseCRC32(rfad.strFilename.c_str(), rfad.strFilename.size());
+				uint32_t dwCRC = GetCaseCRC32(rfad.strFilename.c_str(), rfad.strFilename.size());
 
 				aei.iAttachIndex = i;
 				aei.dwEffectInstanceIndex = rem.GetEmptyIndex();
@@ -531,7 +531,7 @@ void CFlyingInstance::__Bomb()
 	if (!m_pData->m_dwBombEffectID)
 		return;
 
-	DWORD dwEmptyIndex = rkEftMgr.GetEmptyIndex();
+	uint32_t dwEmptyIndex = rkEftMgr.GetEmptyIndex();
 	rkEftMgr.CreateEffectInstance(dwEmptyIndex, m_pData->m_dwBombEffectID);
 
 	D3DXMATRIX m;

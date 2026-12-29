@@ -1,0 +1,167 @@
+// PythonBackground.h: interface for the CPythonBackground class.
+//
+//////////////////////////////////////////////////////////////////////
+
+#if !defined(AFX_PYTHONBACKGROUND_H__A202CB18_9553_4CF3_8500_5D7062B55432__INCLUDED_)
+#define AFX_PYTHONBACKGROUND_H__A202CB18_9553_4CF3_8500_5D7062B55432__INCLUDED_
+
+#include <Client/Map/MapManager.h>
+#include <Client/Map/TerrainDecal.h>
+#include <Client/Map/SnowEnvironment.h>
+
+class CInstanceBase;
+
+class CPythonBackground : public CMapManager, public CSingleton<CPythonBackground>
+{
+	public:
+		enum
+		{
+			SHADOW_NONE,
+			SHADOW_GROUND,
+			SHADOW_GROUND_AND_SOLO,
+			SHADOW_ALL,
+			SHADOW_ALL_HIGH,
+			SHADOW_ALL_MAX,
+		};
+
+		enum
+		{
+			DISTANCE0,
+			DISTANCE1,
+			DISTANCE2,
+			DISTANCE3,
+			DISTANCE4,
+			NUM_DISTANCE_SET
+		};
+
+		enum
+		{
+			DAY_MODE_LIGHT,
+			DAY_MODE_DARK,
+		};
+
+		typedef struct SVIEWDISTANCESET
+		{
+				float m_fFogStart;
+				float m_fFogEnd;
+				float m_fFarClip;
+				D3DXVECTOR3 m_v3SkyBoxScale;
+		} TVIEWDISTANCESET;
+
+	public:
+		CPythonBackground();
+		virtual ~CPythonBackground();
+
+		void Initialize();
+
+		void Destroy();
+		void Create();
+
+		void EnableTerrainOnlyForHeight();
+		bool SetSplatLimit(int iSplatNum);
+		bool SetVisiblePart(int ePart, bool isVisible);
+		bool SetShadowLevel(int eLevel);
+		void RefreshShadowLevel();
+		void SelectViewDistanceNum(int eNum);
+		void SetViewDistanceSet(int eNum, float fFarClip);
+		void SetFogDistance(float fFogDistance);
+		float GetFarClip();
+		float GetRenderDistance();
+		void SetRenderDistance(float fFarClip);
+
+		uint32_t GetRenderShadowTime();
+		void GetDistanceSetInfo(int* peNum, float* pfStart, float* pfEnd, float* pfFarClip);
+
+		bool GetPickingPoint(D3DXVECTOR3* v3IntersectPt);
+		bool GetPickingPointWithRay(const CRay& rRay, D3DXVECTOR3* v3IntersectPt);
+		bool GetPickingPointWithRayOnlyTerrain(const CRay& rRay, D3DXVECTOR3* v3IntersectPt);
+		int32_t GetLightDirection(D3DXVECTOR3& rv3LightDirection);
+
+		void Update(float fCenterX, float fCenterY, float fCenterZ);
+
+		void CreateCharacterShadowTexture();
+		void ReleaseCharacterShadowTexture();
+		void Render();
+		void RenderSnow();
+		void RenderPCBlocker();
+		void RenderCollision();
+		void RenderCharacterShadowToTexture();
+		void RenderSky();
+		void RenderCloud();
+		void RenderWater();
+		void RenderEffect();
+		void RenderBeforeLensFlare();
+		void RenderAfterLensFlare();
+
+		bool CheckAdvancing(CInstanceBase* pInstance);
+
+		void SetCharacterDirLight();
+		void SetBackgroundDirLight();
+
+		bool SetLightingMode(const char* c_szMode);
+		const char* GetLightingMode();
+		void SetDayNightEnabled(bool bEnabled);
+		bool IsDayNightEnabled();
+		void SetTimeOfDay(float fHour);
+		float GetTimeOfDay();
+
+		void ChangeToDay();
+		void ChangeToNight();
+		void EnableSnowEnvironment();
+		void DisableSnowEnvironment();
+		void SetXMaxTree(int iGrade);
+
+		void ClearGuildArea();
+		void RegisterGuildArea(int isx, int isy, int iex, int iey);
+
+		void CreateTargetEffect(uint32_t dwID, uint32_t dwChrVID);
+		void CreateTargetEffect(uint32_t dwID, long lx, long ly);
+		void DeleteTargetEffect(uint32_t dwID);
+
+		void CreateSpecialEffect(uint32_t dwID, float fx, float fy, float fz, const char* c_szFileName);
+		void DeleteSpecialEffect(uint32_t dwID);
+
+		void Warp(uint32_t dwX, uint32_t dwY);
+
+		void VisibleGuildArea();
+		void DisableGuildArea();
+
+		void RegisterDungeonMapName(const char* c_szMapName);
+		const char* GetWarpMapName();
+
+	protected:
+		void __CreateProperty();
+		bool __IsSame(std::set<int>& rleft, std::set<int>& rright);
+
+	protected:
+		std::string m_strMapName;
+
+	private:
+		CSnowEnvironment m_SnowEnvironment;
+
+		int m_iDayMode;
+		int m_iXMasTreeGrade;
+
+		int m_eShadowLevel;
+		int m_eViewDistanceNum;
+
+		int32_t m_bVisibleGuildArea;
+
+		uint32_t m_dwRenderShadowTime;
+
+		TVIEWDISTANCESET m_ViewDistanceSet[NUM_DISTANCE_SET];
+		float m_fFogDistance;
+
+		std::set<int> m_kSet_iShowingPortalID;
+		std::set<std::string> m_kSet_strDungeonMapName;
+		std::map<uint32_t, uint32_t> m_kMap_dwTargetID_dwChrID;
+
+		struct SReserveTargetEffect
+		{
+				int ilx;
+				int ily;
+		};
+		std::map<uint32_t, SReserveTargetEffect> m_kMap_dwID_kReserveTargetEffect;
+};
+
+#endif // !defined(AFX_PYTHONBACKGROUND_H__A202CB18_9553_4CF3_8500_5D7062B55432__INCLUDED_)
