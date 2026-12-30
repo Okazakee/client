@@ -1704,13 +1704,16 @@ void CPythonApplication::Destroy()
 
 	m_pyMiniMap.Destroy();
 
-	m_pyTextTail.Destroy();
 	m_pyChat.Destroy();
 	m_kChrMgr.Destroy();
 	m_RaceManager.Destroy();
 
 	m_pyItem.Destroy();
 	m_kItemMgr.Destroy();
+
+	// The text tail is destroyed after its owners so instance teardown can still
+	// detach its tail entries (DeleteCharacterTextTail/DeleteItemTextTail).
+	m_pyTextTail.Destroy();
 
 	m_pyBackground.Destroy();
 
