@@ -1,6 +1,9 @@
 #include <Client/UI/StdAfx.h>
+#include <Client/Application/TestroomMode.h>
 #include <Client/Python/Character/PythonCharacterManager.h>
 #include <Client/Python/NonPlayer/PythonNonPlayer.h>
+#include <Client/Game/ActorInstance.h>
+#include <Client/Game/CActorInstanceMotion.h>
 
 PyObject* chrRaceToJob(PyObject* poSelf, PyObject* poArgs)
 {
@@ -707,6 +710,71 @@ PyObject* chrSetDirection(PyObject* poSelf, PyObject* poArgs)
 	return Py_BuildNone();
 }
 
+// P3-1/R10 S3b (B-01): testroom-gated native animation readback.  Registered
+// only in testroom mode (the normal chr method table does not contain them).
+// Minimal getters, no state changes: the current loop motion (index/key/type),
+// the actor clip local time and a model-space bone pose probe (the last
+// deformed world pose).
+PyObject* chrGetMotionState(PyObject* poSelf, PyObject* poArgs)
+{
+	int iVirtualID;
+	if (!PyTuple_GetInteger(poArgs, 0, &iVirtualID))
+		return Py_BuildException();
+
+	CInstanceBase* pkInst = CPythonCharacterManager::Instance().GetInstancePtr(iVirtualID);
+	if (!pkInst)
+		return Py_BuildNone();
+	CActorInstance* pkActor = pkInst->GetGraphicThingInstancePtr();
+	if (!pkActor)
+		return Py_BuildNone();
+	CActorInstanceMotion& rkMotion = pkActor->GetMotion();
+	return Py_BuildValue("(iiI)", (int)rkMotion.__GetCurrentMotionIndex(),
+						 (int)rkMotion.__GetCurrentMotionKey(),
+						 (unsigned int)rkMotion.__GetMotionType());
+}
+
+PyObject* chrGetMotionTime(PyObject* poSelf, PyObject* poArgs)
+{
+	int iVirtualID;
+	if (!PyTuple_GetInteger(poArgs, 0, &iVirtualID))
+		return Py_BuildException();
+
+	CInstanceBase* pkInst = CPythonCharacterManager::Instance().GetInstancePtr(iVirtualID);
+	if (!pkInst)
+		return Py_BuildNone();
+	CActorInstance* pkActor = pkInst->GetGraphicThingInstancePtr();
+	if (!pkActor)
+		return Py_BuildNone();
+	return Py_BuildValue("f", pkActor->GetLocalTime());
+}
+
+PyObject* chrGetBonePosition(PyObject* poSelf, PyObject* poArgs)
+{
+	int iVirtualID;
+	if (!PyTuple_GetInteger(poArgs, 0, &iVirtualID))
+		return Py_BuildException();
+	int iModelIndex;
+	if (!PyTuple_GetInteger(poArgs, 1, &iModelIndex))
+		return Py_BuildException();
+	char* c_szBoneName = NULL;
+	if (!PyTuple_GetString(poArgs, 2, &c_szBoneName))
+		return Py_BuildException();
+
+	CInstanceBase* pkInst = CPythonCharacterManager::Instance().GetInstancePtr(iVirtualID);
+	if (!pkInst)
+		return Py_BuildNone();
+	CActorInstance* pkActor = pkInst->GetGraphicThingInstancePtr();
+	if (!pkActor)
+		return Py_BuildNone();
+	int iBone = -1;
+	if (!pkActor->FindBoneIndex(iModelIndex, c_szBoneName, &iBone))
+		return Py_BuildNone();
+	float fx = 0.0f, fy = 0.0f, fz = 0.0f;
+	if (!pkActor->GetBonePosition(iModelIndex, iBone, &fx, &fy, &fz))
+		return Py_BuildNone();
+	return Py_BuildValue("(fff)", fx, fy, fz);
+}
+
 PyObject* chrGetPixelPosition(PyObject* poSelf, PyObject* poArgs)
 {
 	int iVirtualID;
@@ -1329,7 +1397,32 @@ void initchr()
 			{NULL, NULL, 0, NULL},
 		};
 
-	PyObject* poModule = Py_InitModule("chr", s_methods);
+	// P3-1/R10 S3b: the native animation readback exists only in testroom mode
+	// (frozen startup value); the normal method table is unchanged.
+	static PyMethodDef s_testroomMethods[] =
+		{
+			{"GetMotionState", chrGetMotionState, METH_VARARGS, NULL},
+			{"GetMotionTime", chrGetMotionTime, METH_VARARGS, NULL},
+			{"GetBonePosition", chrGetBonePosition, METH_VARARGS, NULL},
+			{NULL, NULL, 0, NULL},
+		};
+	static PyMethodDef s_enabledMethods[sizeof(s_methods) / sizeof(s_methods[0]) + 3];
+	PyMethodDef* pMethods = s_methods;
+	if (OMT2Client::Testroom::Enabled())
+	{
+		std::size_t uCount = 0;
+		while (s_methods[uCount].ml_name != NULL)
+			++uCount;
+		for (std::size_t i = 0; i < uCount; ++i)
+			s_enabledMethods[i] = s_methods[i];
+		s_enabledMethods[uCount] = s_testroomMethods[0];
+		s_enabledMethods[uCount + 1] = s_testroomMethods[1];
+		s_enabledMethods[uCount + 2] = s_testroomMethods[2];
+		s_enabledMethods[uCount + 3] = s_methods[uCount];
+		pMethods = s_enabledMethods;
+	}
+
+	PyObject* poModule = Py_InitModule("chr", pMethods);
 
 	// Length
 	PyModule_AddIntConstant(poModule, "PLAYER_NAME_MAX_LEN", PLAYER_NAME_MAX_LEN);

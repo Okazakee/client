@@ -22,6 +22,22 @@ namespace OMT2Client::Testroom
 	// whenever the mode is off.
 	bool Enabled();
 
+	// P3-1/R10 S3b native deterministic time contract: latched from
+	// OPENMT2_TESTROOM_FIXED_STEP in the same startup read, only when the
+	// testroom mode is on.  When true the client runs the native replay
+	// contract: the custom clock advances exactly once per gameplay update
+	// (app.UpdateGame) instead of once per process frame, frame-skip clock
+	// calibration is disabled and every update frame renders, so the
+	// animation phase at a given update tick is a function of the tick and
+	// not of render density or wall clock.
+	bool NativeFixedStep();
+
+	// Native negative control: latched from OPENMT2_TESTROOM_MUTATE only when
+	// the testroom mode and the fixed-step contract are both on.  The client
+	// re-applies local time 0 after every actor update, freezing the clip while
+	// locomotion keeps advancing.
+	bool NativeFrozenClip();
+
 	// The OPENMT2_TESTROOM_RUN_DIR value latched by the same startup read
 	// as the mode flag: empty before InitializeFromEnvironment() ran or when
 	// the variable was unset. Script code can mutate os.environ after startup

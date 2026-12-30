@@ -455,6 +455,14 @@ void CPythonApplication::RenderGame()
 
 void CPythonApplication::UpdateGame()
 {
+	if (OMT2Client::Testroom::NativeFixedStep())
+	{
+		// one deterministic 16/17 ms step per gameplay update tick
+		CTimer& rkTimer = CTimer::Instance();
+		rkTimer.Advance();
+		m_fGlobalTime = rkTimer.GetCurrentSecond();
+		m_fGlobalElapsedTime = rkTimer.GetElapsedSecond();
+	}
 	uint32_t t1 = ELTimer_GetMSec();
 	long lMouseX = 0;
 	long lMouseY = 0;
@@ -582,7 +590,12 @@ bool CPythonApplication::Process()
 	uint32_t dwUpdateTime1 = ELTimer_GetMSec();
 #endif
 	CTimer& rkTimer = CTimer::Instance();
-	rkTimer.Advance();
+	// P3-1/R10 S3b native fixed-step contract: in testroom fixed-step mode the
+	// clock advances once per gameplay update (CPythonApplication::UpdateGame)
+	// instead of once per process frame, so the animation phase at an update
+	// tick does not depend on render density or wall clock.
+	if (!OMT2Client::Testroom::NativeFixedStep())
+		rkTimer.Advance();
 
 	m_fGlobalTime = rkTimer.GetCurrentSecond();
 	m_fGlobalElapsedTime = rkTimer.GetElapsedSecond();
@@ -672,7 +685,12 @@ bool CPythonApplication::Process()
 
 	s_bFrameSkip = false;
 
-	if (dwCurrentTime > s_uiNextFrameTime)
+	if (OMT2Client::Testroom::NativeFixedStep())
+	{
+		// fixed-step contract: no frame skip, no wall-clock clock calibration
+		s_bFrameSkip = false;
+	}
+	else if (dwCurrentTime > s_uiNextFrameTime)
 	{
 		int dt = dwCurrentTime - s_uiNextFrameTime;
 		int nAdjustTime = ((float)dt / (float)uiFrameTime) * uiFrameTime;

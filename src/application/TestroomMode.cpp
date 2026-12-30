@@ -13,6 +13,14 @@ namespace OMT2Client::Testroom
 		// 0 = not initialized yet, 1 = frozen off, 2 = frozen on.
 		int gs_mode = 0;
 		std::string gs_runDirectory;
+		bool gs_nativeFixedStep = false;
+		bool gs_nativeFrozenClip = false;
+
+		bool ReadFlag(const char* name)
+		{
+			const char* value = std::getenv(name);
+			return value != nullptr && value[0] != 0 && std::strcmp(value, "0") != 0;
+		}
 
 		bool ReadEnvironment()
 		{
@@ -33,6 +41,8 @@ namespace OMT2Client::Testroom
 		{
 			const bool enabled = ReadEnvironment();
 			gs_runDirectory = ReadRunDirectory();
+			gs_nativeFixedStep = enabled && ReadFlag("OPENMT2_TESTROOM_FIXED_STEP");
+			gs_nativeFrozenClip = gs_nativeFixedStep && ReadFlag("OPENMT2_TESTROOM_MUTATE");
 			gs_mode = enabled ? 2 : 1;
 			// Propagate the frozen value into the bindings before any module
 			// registration: TestroomMode_Initialize latches it permanently.
@@ -49,5 +59,15 @@ namespace OMT2Client::Testroom
 	const char* RunDirectory()
 	{
 		return gs_runDirectory.c_str();
+	}
+
+	bool NativeFixedStep()
+	{
+		return gs_nativeFixedStep;
+	}
+
+	bool NativeFrozenClip()
+	{
+		return gs_nativeFrozenClip;
 	}
 }

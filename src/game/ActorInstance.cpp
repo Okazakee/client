@@ -1,4 +1,5 @@
 #include <Client/Game/StdAfx.h>
+#include <Client/Application/TestroomMode.h>
 #include <Client/Game/ActorInstance.h>
 #include <Client/Map/AreaTerrain.h>
 #include <Client/Game/RaceData.h>
@@ -78,7 +79,14 @@ void CActorInstance::OnUpdate()
 	uint32_t t1 = ELTimer_GetMSec();
 #endif
 	if (!IsParalysis())
+	{
 		CGraphicThingInstance::OnUpdate();
+		// P3-1/R10 S3b negative control (testroom fixed-step + MUTATE only):
+		// re-apply local time 0 after the update, freezing the clip clock and
+		// pose while locomotion (average elapsed / movement) keeps advancing.
+		if (OMT2Client::Testroom::NativeFrozenClip())
+			__SetLocalTime(0.0f);
+	}
 #ifdef __PERFORMANCE_CHECKER__
 	uint32_t t2 = ELTimer_GetMSec();
 #endif

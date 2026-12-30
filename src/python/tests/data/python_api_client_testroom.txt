@@ -445,9 +445,12 @@ module	chr
   Die	callable
   DismountHorse	callable
   FaintTest	callable
+  GetBonePosition	callable
   GetBoundBoxOnlyXY	callable
   GetGuildID	callable
   GetInstanceType	callable
+  GetMotionState	callable
+  GetMotionTime	callable
   GetName	callable
   GetNameByVID	callable
   GetPixelPosition	callable

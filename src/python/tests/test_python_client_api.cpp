@@ -70,8 +70,11 @@ namespace
 		"wndMgr",
 	};
 
-	// The gated entry points: app.Screenshot and the wndMgr.Run* dispatch.
+	// The gated entry points: app.Screenshot, the wndMgr.Run* dispatch and the
+	// native animation readback on chr (P3-1/R10 S3b).
 	const char* kGatedAppAttributes[] = {"Screenshot"};
+	const char* kGatedChrAttributes[] = {
+		"GetMotionState", "GetMotionTime", "GetBonePosition"};
 	const char* kGatedWindowManagerAttributes[] = {
 		"RunKeyDown", "RunKeyUp", "RunMouseMove",
 		"RunMouseLeftButtonDown", "RunMouseLeftButtonUp", "RunFocusLost"};
@@ -131,6 +134,10 @@ int main(int argc, char** argv)
 		setenv("OPENMT2_TESTROOM", "1", 1);
 	else
 		unsetenv("OPENMT2_TESTROOM");
+	// The fixed-step contract and the clip-freeze mutation are latched only
+	// when the testroom mode is on; normal mode ignores them.
+	setenv("OPENMT2_TESTROOM_FIXED_STEP", "1", 1);
+	setenv("OPENMT2_TESTROOM_MUTATE", "1", 1);
 	TEST_ASSERT_MSG(OMT2Client::Testroom::RunDirectory()[0] == '\0',
 					"the run directory must be empty before startup");
 	setenv("OPENMT2_TESTROOM_RUN_DIR", "/e07/startup-run-dir", 1);
@@ -150,6 +157,9 @@ int main(int argc, char** argv)
 					"the mode changed after startup (second environment read)");
 	TEST_ASSERT_MSG(std::strcmp(OMT2Client::Testroom::RunDirectory(), "/e07/startup-run-dir") == 0,
 					"the run directory changed after startup (second environment read)");
+	TEST_ASSERT_MSG(OMT2Client::Testroom::NativeFixedStep() == testroom &&
+						OMT2Client::Testroom::NativeFrozenClip() == testroom,
+					"the fixed-step contract must be latched only in testroom mode");
 	TEST_PASS(testroom ? "testroom mode frozen and propagated at startup"
 					   : "normal mode frozen at startup");
 
@@ -165,8 +175,11 @@ int main(int argc, char** argv)
 	CheckSurface("wndMgr", kGatedWindowManagerAttributes,
 				 sizeof(kGatedWindowManagerAttributes) / sizeof(kGatedWindowManagerAttributes[0]),
 				 testroom);
-	TEST_PASS(testroom ? "app.Screenshot and wndMgr.Run* present in testroom mode"
-					   : "app.Screenshot and wndMgr.Run* absent (AttributeError) in normal mode");
+	CheckSurface("chr", kGatedChrAttributes,
+				 sizeof(kGatedChrAttributes) / sizeof(kGatedChrAttributes[0]),
+				 testroom);
+	TEST_PASS(testroom ? "app.Screenshot, wndMgr.Run* and chr readback present in testroom mode"
+					   : "app.Screenshot, wndMgr.Run* and chr readback absent (AttributeError) in normal mode");
 
 	if (testroom)
 	{
