@@ -16,16 +16,38 @@ namespace OMT2Client::Testroom
 		bool gs_nativeFixedStep = false;
 		bool gs_nativeFrozenClip = false;
 
+		// N-08: explicit env parsing.  Unset, empty, whitespace-only, "0",
+		// "false", "no", "off" and any unrecognised value are OFF; only
+		// "1", "true", "yes" and "on" (case-insensitive, surrounding
+		// whitespace trimmed) are ON.  The two native flags are latched once
+		// at startup together with the mode; a later env change is ignored.
+		bool ParseEnvSwitch(const char* value)
+		{
+			if (value == nullptr)
+				return false;
+			std::string text(value);
+			const std::size_t first = text.find_first_not_of(" \t\r\n");
+			if (first == std::string::npos)
+				return false;
+			const std::size_t last = text.find_last_not_of(" \t\r\n");
+			text = text.substr(first, last - first + 1);
+			for (std::size_t i = 0; i < text.size(); ++i)
+			{
+				const char c = text[i];
+				if (c >= 'A' && c <= 'Z')
+					text[i] = static_cast<char>(c - 'A' + 'a');
+			}
+			return text == "1" || text == "true" || text == "yes" || text == "on";
+		}
+
 		bool ReadFlag(const char* name)
 		{
-			const char* value = std::getenv(name);
-			return value != nullptr && value[0] != 0 && std::strcmp(value, "0") != 0;
+			return ParseEnvSwitch(std::getenv(name));
 		}
 
 		bool ReadEnvironment()
 		{
-			const char* value = std::getenv("OPENMT2_TESTROOM");
-			return value != nullptr && value[0] != '\0' && std::strcmp(value, "0") != 0;
+			return ReadFlag("OPENMT2_TESTROOM");
 		}
 
 		std::string ReadRunDirectory()

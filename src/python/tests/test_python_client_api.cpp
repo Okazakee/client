@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <unistd.h>
 #include <vector>
 
 // Defined by Context.cpp for the client executable, which is not linked
@@ -108,6 +110,88 @@ namespace
 
 } // namespace
 
+namespace
+{
+
+	// N-08 env probe: a fresh process latches the testroom mode and the two
+	// native flags from its own environment.  argv[2]/argv[3] carry the
+	// FIXED_STEP / MUTATE values (the literal "<unset>" unsets the variable).
+	int RunEnvProbe(int argc, char** argv)
+	{
+		if (argc != 4)
+			return 2;
+		setenv("OPENMT2_TESTROOM", "1", 1);
+		const char* names[2] = {"OPENMT2_TESTROOM_FIXED_STEP", "OPENMT2_TESTROOM_MUTATE"};
+		for (int i = 0; i < 2; ++i)
+		{
+			if (std::strcmp(argv[2 + i], "<unset>") == 0)
+				unsetenv(names[i]);
+			else
+				setenv(names[i], argv[2 + i], 1);
+		}
+		OMT2Client::Testroom::InitializeFromEnvironment();
+		const int fixed = OMT2Client::Testroom::NativeFixedStep() ? 1 : 0;
+		const int frozen = OMT2Client::Testroom::NativeFrozenClip() ? 1 : 0;
+		// post-start modification must not flip the latched flags
+		setenv("OPENMT2_TESTROOM_FIXED_STEP", fixed ? "0" : "1", 1);
+		setenv("OPENMT2_TESTROOM_MUTATE", frozen ? "0" : "1", 1);
+		OMT2Client::Testroom::InitializeFromEnvironment();
+		const int fixed2 = OMT2Client::Testroom::NativeFixedStep() ? 1 : 0;
+		const int frozen2 = OMT2Client::Testroom::NativeFrozenClip() ? 1 : 0;
+		std::printf("ENVPROBE fixed=%d frozen=%d after_fixed=%d after_frozen=%d\n",
+					fixed, frozen, fixed2, frozen2);
+		return 0;
+	}
+
+	std::string SelfPath()
+	{
+		char buffer[4096];
+		const ssize_t size = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+		if (size <= 0)
+			return std::string();
+		buffer[size] = 0;
+		return std::string(buffer);
+	}
+
+	void CheckEnvProbe(const std::string& selfPath)
+	{
+		struct Case { const char* fixed; const char* mutate; int wantFixed; int wantFrozen; };
+		const Case cases[] = {
+			{"<unset>", "<unset>", 0, 0},
+			{"", "", 0, 0},
+			{"0", "0", 0, 0},
+			{"false", "false", 0, 0},
+			{"   ", "   ", 0, 0},
+			{"1", "0", 1, 0},
+			{"1", "1", 1, 1},
+			{"1", "bogus", 1, 0},
+			{" true ", "TRUE", 1, 1},
+			{"off", "on", 0, 0},
+		};
+		for (std::size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
+		{
+			const std::string command = "\x27" + selfPath + "\x27 --env-probe \x27"
+				+ cases[i].fixed + "\x27 \x27" + cases[i].mutate + "\x27";
+			FILE* pipe = popen(command.c_str(), "r");
+			TEST_ASSERT_MSG(pipe != NULL, "cannot start the env probe");
+			char line[256] = {0};
+			const char* got = fgets(line, sizeof(line), pipe);
+			const int status = pclose(pipe);
+			TEST_ASSERT_MSG(status == 0 && got != NULL, "the env probe did not run");
+			int fixed = -1, frozen = -1, afterFixed = -1, afterFrozen = -1;
+			TEST_ASSERT_MSG(std::sscanf(line, "ENVPROBE fixed=%d frozen=%d after_fixed=%d after_frozen=%d",
+							&fixed, &frozen, &afterFixed, &afterFrozen) == 4,
+							"unexpected env probe output");
+			TEST_ASSERT_MSG(fixed == cases[i].wantFixed && frozen == cases[i].wantFrozen,
+							"env flag parsing is wrong for this value pair");
+			TEST_ASSERT_MSG(afterFixed == fixed && afterFrozen == frozen,
+							"the fixed-step/mutate flags changed after startup");
+		}
+		TEST_PASS("fixed-step/mutate env parsing is explicit and latched at startup");
+	}
+
+} // namespace
+
 // Boot the full client interpreter headless, register every module from
 // the client module table and pin the exposed API surface.  The two surfaces
 // are pinned in fresh processes:
@@ -115,6 +199,8 @@ namespace
 //   test_python_client_api <golden> --testroom    testroom mode, frozen at startup
 int main(int argc, char** argv)
 {
+	if (argc == 4 && std::strcmp(argv[1], "--env-probe") == 0)
+		return RunEnvProbe(argc, argv);
 	TEST_ASSERT_MSG(argc == 2 || argc == 3,
 					"usage: test_python_client_api <golden> [--testroom]");
 	const bool testroom = argc == 3 && std::strcmp(argv[2], "--testroom") == 0;
@@ -160,8 +246,17 @@ int main(int argc, char** argv)
 	TEST_ASSERT_MSG(OMT2Client::Testroom::NativeFixedStep() == testroom &&
 						OMT2Client::Testroom::NativeFrozenClip() == testroom,
 					"the fixed-step contract must be latched only in testroom mode");
+	// N-08: the two native flags are latched at startup too: flipping them in
+	// the environment afterwards must not change the frozen values.
+	setenv("OPENMT2_TESTROOM_FIXED_STEP", "0", 1);
+	setenv("OPENMT2_TESTROOM_MUTATE", "0", 1);
+	TEST_ASSERT_MSG(OMT2Client::Testroom::InitializeFromEnvironment() == testroom &&
+						OMT2Client::Testroom::NativeFixedStep() == testroom &&
+						OMT2Client::Testroom::NativeFrozenClip() == testroom,
+					"the fixed-step/mutate flags changed after startup");
+	CheckEnvProbe(SelfPath());
 	TEST_PASS(testroom ? "testroom mode frozen and propagated at startup"
-					   : "normal mode frozen at startup");
+					   : "normal mode fixed flags latched and parsed at startup");
 
 	CPythonLauncher launcher;
 	TEST_ASSERT_MSG(launcher.Create("test.python.client"),
@@ -241,6 +336,7 @@ int main(int argc, char** argv)
 		TEST_ASSERT_MSG(focusRc == 0,
 						"wndMgr.RunFocusLost did not reach the window OnFocusLost callback");
 		TEST_PASS("wndMgr.RunFocusLost reaches the window OnFocusLost callback");
+
 	}
 
 	const std::vector<const char*> modules(

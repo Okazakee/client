@@ -4,6 +4,8 @@
 #include <Client/Python/NonPlayer/PythonNonPlayer.h>
 #include <Client/Game/ActorInstance.h>
 #include <Client/Game/CActorInstanceMotion.h>
+#include <Neoeter/Model/Grn/LODController.h>
+#include <Neoeter/Model/Grn/ModelInstance.h>
 
 PyObject* chrRaceToJob(PyObject* poSelf, PyObject* poArgs)
 {
@@ -766,13 +768,27 @@ PyObject* chrGetBonePosition(PyObject* poSelf, PyObject* poArgs)
 	CActorInstance* pkActor = pkInst->GetGraphicThingInstancePtr();
 	if (!pkActor)
 		return Py_BuildNone();
+	// N-06: bounds-checked, null-safe readback.  The engine FindBoneIndex and
+	// GetBonePosition helpers assert the model index and dereference the bone
+	// matrix without checking for NULL, so the client validates the model
+	// index, the model instance, the bone name and the bone matrix itself and
+	// returns None for any missing element (a defined Python value) instead of
+	// asserting or reading out of bounds.
+	if (iModelIndex < 0 || !pkActor->CheckModelInstanceIndex(iModelIndex))
+		return Py_BuildNone();
+	CGrannyLODController* pkLOD = pkActor->GetLODControllerPointer((uint32_t)iModelIndex);
+	if (pkLOD == NULL)
+		return Py_BuildNone();
+	CGrannyModelInstance* pkModel = pkLOD->GetModelInstance();
+	if (pkModel == NULL)
+		return Py_BuildNone();
 	int iBone = -1;
-	if (!pkActor->FindBoneIndex(iModelIndex, c_szBoneName, &iBone))
+	if (!pkModel->GetBoneIndexByName(c_szBoneName, &iBone))
 		return Py_BuildNone();
-	float fx = 0.0f, fy = 0.0f, fz = 0.0f;
-	if (!pkActor->GetBonePosition(iModelIndex, iBone, &fx, &fy, &fz))
+	const float* pfMatrix = pkModel->GetBoneMatrixPointer(iBone);
+	if (pfMatrix == NULL)
 		return Py_BuildNone();
-	return Py_BuildValue("(fff)", fx, fy, fz);
+	return Py_BuildValue("(fff)", pfMatrix[12], pfMatrix[13], pfMatrix[14]);
 }
 
 PyObject* chrGetPixelPosition(PyObject* poSelf, PyObject* poArgs)
