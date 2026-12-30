@@ -7,6 +7,8 @@
 #include <Neoeter/Model/Grn/LODController.h>
 #include <Neoeter/Model/Grn/ModelInstance.h>
 
+#include <climits>
+
 PyObject* chrRaceToJob(PyObject* poSelf, PyObject* poArgs)
 {
 	int race;
@@ -750,17 +752,93 @@ PyObject* chrGetMotionTime(PyObject* poSelf, PyObject* poArgs)
 	return Py_BuildValue("f", pkActor->GetLocalTime());
 }
 
+namespace
+{
+	// N-06: validate the Python argument BEFORE narrowing to int.
+	// PyTuple_GetInteger calls PyLong_AsLong and stores the truncated long
+	// without checking type errors or overflow, so 2**32 could alias model 0
+	// and a float/None argument left a pending exception behind.  Only real
+	// integers are accepted (bool is a flag, not an index); an integer outside
+	// the C int range is reported as RANGE so the getter returns None (the
+	// defined "no such model" answer) with no error pending.
+	enum IntArgStatus { INT_ARG_OK, INT_ARG_RANGE, INT_ARG_TYPE };
+
+	IntArgStatus ParseBoneIntArg(PyObject* poArgs, Py_ssize_t pos, int* out)
+	{
+		if (!PyTuple_Check(poArgs) || pos >= PyTuple_Size(poArgs))
+			return INT_ARG_TYPE;
+		PyObject* poItem = PyTuple_GetItem(poArgs, pos);
+		if (poItem == NULL)
+			return INT_ARG_TYPE;
+		if (PyBool_Check(poItem) || !(PyInt_Check(poItem) || PyLong_Check(poItem)))
+			return INT_ARG_TYPE;
+		long long value;
+		if (PyInt_Check(poItem))
+		{
+			value = (long long)PyInt_AsLong(poItem);
+		}
+		else
+		{
+			int overflow = 0;
+			value = PyLong_AsLongLongAndOverflow(poItem, &overflow);
+			if (overflow != 0)
+				return INT_ARG_RANGE;
+			if (value == -1 && PyErr_Occurred())
+			{
+				// e.g. a memory error while converting: never leave it pending
+				PyErr_Clear();
+				return INT_ARG_RANGE;
+			}
+		}
+		if (value < (long long)INT_MIN || value > (long long)INT_MAX)
+			return INT_ARG_RANGE;
+		*out = (int)value;
+		return INT_ARG_OK;
+	}
+}
+
+// N-06 getter contract: chr.GetBonePosition(virtual_id, model_index, bone_name)
+//   * a 3-float tuple for an existing actor, an in-range model index and a
+//     known bone name: the bone matrix translation.  The engine initializes an
+//     undeformed pose to (0, 0, 0), so a pre-deform call returns that zero
+//     pose, not None;
+//   * None for an absent actor, an out-of-range model index (including any
+//     integer outside the C int range: 2**32 is NOT narrowed to 0), a missing
+//     model instance, an unknown bone name or a null bone matrix;
+//   * TypeError for a wrong argument type (float, None, string, bool) or a
+//     missing argument.  No path leaves a pending Python exception behind.
 PyObject* chrGetBonePosition(PyObject* poSelf, PyObject* poArgs)
 {
 	int iVirtualID;
-	if (!PyTuple_GetInteger(poArgs, 0, &iVirtualID))
-		return Py_BuildException();
+	IntArgStatus vidStatus = ParseBoneIntArg(poArgs, 0, &iVirtualID);
+	if (vidStatus == INT_ARG_TYPE)
+	{
+		PyErr_SetString(PyExc_TypeError,
+						"chr.GetBonePosition: virtual_id must be an integer");
+		return NULL;
+	}
 	int iModelIndex;
-	if (!PyTuple_GetInteger(poArgs, 1, &iModelIndex))
-		return Py_BuildException();
-	char* c_szBoneName = NULL;
-	if (!PyTuple_GetString(poArgs, 2, &c_szBoneName))
-		return Py_BuildException();
+	IntArgStatus modelStatus = ParseBoneIntArg(poArgs, 1, &iModelIndex);
+	if (modelStatus == INT_ARG_TYPE)
+	{
+		PyErr_SetString(PyExc_TypeError,
+						"chr.GetBonePosition: model_index must be an integer");
+		return NULL;
+	}
+	PyObject* poBoneArg = NULL;
+	if (PyTuple_Check(poArgs) && PyTuple_Size(poArgs) > 2)
+		poBoneArg = PyTuple_GetItem(poArgs, 2);
+	if (poBoneArg == NULL || !PyString_Check(poBoneArg))
+	{
+		PyErr_SetString(PyExc_TypeError,
+						"chr.GetBonePosition: bone_name must be a string");
+		return NULL;
+	}
+	char* c_szBoneName = PyString_AsString(poBoneArg);
+	if (c_szBoneName == NULL)
+		return NULL;
+	if (vidStatus == INT_ARG_RANGE || modelStatus == INT_ARG_RANGE)
+		return Py_BuildNone();
 
 	CInstanceBase* pkInst = CPythonCharacterManager::Instance().GetInstancePtr(iVirtualID);
 	if (!pkInst)

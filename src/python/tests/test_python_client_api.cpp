@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
 
@@ -153,6 +154,54 @@ namespace
 		return std::string(buffer);
 	}
 
+	// N-08: the self-spawn never goes through a shell.  fork + execv passes
+	// the flag values verbatim as argv, so a build path containing quotes,
+	// spaces or shell metacharacters cannot break the probe.
+	bool RunEnvProbeChild(const std::string& selfPath, const char* fixed,
+						  const char* mutate, std::string* output)
+	{
+		int fds[2];
+		if (pipe(fds) != 0)
+			return false;
+		const pid_t pid = fork();
+		if (pid < 0)
+		{
+			close(fds[0]);
+			close(fds[1]);
+			return false;
+		}
+		if (pid == 0)
+		{
+			close(fds[0]);
+			if (dup2(fds[1], STDOUT_FILENO) < 0)
+				_exit(126);
+			close(fds[1]);
+			char* const argv[] = {
+				const_cast<char*>(selfPath.c_str()),
+				const_cast<char*>("--env-probe"),
+				const_cast<char*>(fixed),
+				const_cast<char*>(mutate),
+				NULL};
+			execv(selfPath.c_str(), argv);
+			_exit(127);
+		}
+		close(fds[1]);
+		char buffer[512];
+		std::string text;
+		ssize_t got = 0;
+		while ((got = read(fds[0], buffer, sizeof(buffer))) > 0)
+			text.append(buffer, static_cast<std::size_t>(got));
+		close(fds[0]);
+		int status = 0;
+		bool ok = false;
+		if (waitpid(pid, &status, 0) == pid && WIFEXITED(status)
+			&& WEXITSTATUS(status) == 0)
+			ok = true;
+		if (ok)
+			*output = text;
+		return ok;
+	}
+
 	void CheckEnvProbe(const std::string& selfPath)
 	{
 		struct Case { const char* fixed; const char* mutate; int wantFixed; int wantFrozen; };
@@ -162,6 +211,10 @@ namespace
 			{"0", "0", 0, 0},
 			{"false", "false", 0, 0},
 			{"   ", "   ", 0, 0},
+			// N-08: the full ASCII whitespace set (VT 0x0b, FF 0x0c) is
+			// trimmed exactly like Python's str.strip().
+			{"\v\f", "\v\f", 0, 0},
+			{"\v1\f", "\vtrue\f", 1, 1},
 			{"1", "0", 1, 0},
 			{"1", "1", 1, 1},
 			{"1", "bogus", 1, 0},
@@ -170,16 +223,13 @@ namespace
 		};
 		for (std::size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
 		{
-			const std::string command = "\x27" + selfPath + "\x27 --env-probe \x27"
-				+ cases[i].fixed + "\x27 \x27" + cases[i].mutate + "\x27";
-			FILE* pipe = popen(command.c_str(), "r");
-			TEST_ASSERT_MSG(pipe != NULL, "cannot start the env probe");
-			char line[256] = {0};
-			const char* got = fgets(line, sizeof(line), pipe);
-			const int status = pclose(pipe);
-			TEST_ASSERT_MSG(status == 0 && got != NULL, "the env probe did not run");
+			std::string output;
+			TEST_ASSERT_MSG(RunEnvProbeChild(selfPath, cases[i].fixed, cases[i].mutate,
+							&output),
+							"the env probe did not run");
 			int fixed = -1, frozen = -1, afterFixed = -1, afterFrozen = -1;
-			TEST_ASSERT_MSG(std::sscanf(line, "ENVPROBE fixed=%d frozen=%d after_fixed=%d after_frozen=%d",
+			TEST_ASSERT_MSG(std::sscanf(output.c_str(),
+							"ENVPROBE fixed=%d frozen=%d after_fixed=%d after_frozen=%d",
 							&fixed, &frozen, &afterFixed, &afterFrozen) == 4,
 							"unexpected env probe output");
 			TEST_ASSERT_MSG(fixed == cases[i].wantFixed && frozen == cases[i].wantFrozen,

@@ -19,17 +19,22 @@ namespace OMT2Client::Testroom
 		// N-08: explicit env parsing.  Unset, empty, whitespace-only, "0",
 		// "false", "no", "off" and any unrecognised value are OFF; only
 		// "1", "true", "yes" and "on" (case-insensitive, surrounding
-		// whitespace trimmed) are ON.  The two native flags are latched once
-		// at startup together with the mode; a later env change is ignored.
+		// whitespace trimmed) are ON.  The trim set is the full ASCII
+		// whitespace set Python's str.strip() removes (space, tab, LF, CR,
+		// VT 0x0b, FF 0x0c), so pack and client parse the same strings.  The
+		// two native flags are latched once at startup together with the
+		// mode; a later env change is ignored.
+		const char* const kAsciiWhitespace = " 	\r\n\v\f";
+
 		bool ParseEnvSwitch(const char* value)
 		{
 			if (value == nullptr)
 				return false;
 			std::string text(value);
-			const std::size_t first = text.find_first_not_of(" \t\r\n");
+			const std::size_t first = text.find_first_not_of(kAsciiWhitespace);
 			if (first == std::string::npos)
 				return false;
-			const std::size_t last = text.find_last_not_of(" \t\r\n");
+			const std::size_t last = text.find_last_not_of(kAsciiWhitespace);
 			text = text.substr(first, last - first + 1);
 			for (std::size_t i = 0; i < text.size(); ++i)
 			{
