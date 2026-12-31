@@ -171,85 +171,104 @@ if(TARGET openmt2 AND TARGET client_application)
     target_link_libraries(openmt2 PRIVATE client_application)
 endif()
 
-# --- E06 serverless testroom (opt-in) ----------------------------------------
+# --- testroom serverless harness (opt-in) ------------------------------------
 # The testroom harness (driver, pack, CI runner) lives in its own repository.
-# Point E06_TESTROOM_HARNESS at a checkout to expose the suite to CTest; with
+# Point TESTROOM_HARNESS at a checkout to expose the suite to CTest; with
 # the variable empty the build is unchanged.  The tests skip (exit 77) when the
 # harness checkout has no ci/ runner yet.
-set(E06_TESTROOM_HARNESS "" CACHE PATH
-    "e06-testroom harness checkout (enables the E06 CTest tests)")
-set(E06_TESTROOM_GOLDEN_DIR "$ENV{HOME}/openmt2/test-results/e06-golden" CACHE PATH
-    "E06 testroom reference goldens (one <scenario>.png per scenario)")
-set(E06_TESTROOM_STDLIB "$ENV{HOME}/openmt2/test-results/e06-run/lib_real" CACHE PATH
-    "CPython 2.7 stdlib used by the E06 testroom")
-set(E06_TESTROOM_RUN_DIR "" CACHE PATH
-    "E06 testroom run dir (default: <build>/e06-run-<label>; with E06_TESTROOM_HEADLESS the headless wrapper refuses a dir inside the harness root, so point it outside, e.g. /tmp/e06-run-<label>)")
-set(E06_TESTROOM_SCENARIOS "" CACHE STRING
-    "Space-separated scenario list for e06_testroom_run (default: the runner's six)")
-set(E06_TESTROOM_TIMEOUT 40 CACHE STRING
-    "Per-scenario timeout in seconds for the E06 testroom (E06_TIMEOUT)")
-set(E06_TESTROOM_BUILD "" CACHE PATH
-    "Client binary under test for the E06 testroom (default: <build>/openmt2)")
-option(E06_TESTROOM_HEADLESS
-    "Run the E06 testroom through <harness>/ci/e06_ci_headless.sh" OFF)
+#
+# Deprecated aliases: an E06_TESTROOM_* cache variable is still honoured when
+# the matching TESTROOM_* variable is not set (status note, no hard failure).
+function(_testroom_legacy_alias _name _type)
+    if(DEFINED E06_TESTROOM_${_name} AND NOT DEFINED TESTROOM_${_name})
+        set(TESTROOM_${_name} "${E06_TESTROOM_${_name}}" CACHE ${_type}
+            "deprecated E06_TESTROOM_${_name} alias; use TESTROOM_${_name}")
+        message(STATUS "testroom: E06_TESTROOM_${_name} is a deprecated alias of TESTROOM_${_name}; using its value")
+    endif()
+endfunction()
+_testroom_legacy_alias(HARNESS PATH)
+_testroom_legacy_alias(GOLDEN_DIR PATH)
+_testroom_legacy_alias(STDLIB PATH)
+_testroom_legacy_alias(RUN_DIR PATH)
+_testroom_legacy_alias(SCENARIOS STRING)
+_testroom_legacy_alias(TIMEOUT STRING)
+_testroom_legacy_alias(BUILD PATH)
+_testroom_legacy_alias(HEADLESS BOOL)
 
-if(BUILD_TESTS AND E06_TESTROOM_HARNESS AND TARGET openmt2)
-    set(_e06_label "gl")
+set(TESTROOM_HARNESS "" CACHE PATH
+    "testroom harness checkout (enables the testroom CTest tests)")
+set(TESTROOM_GOLDEN_DIR "$ENV{HOME}/openmt2/test-results/testroom-golden" CACHE PATH
+    "testroom reference goldens (one <scenario>.png per scenario)")
+set(TESTROOM_STDLIB "$ENV{HOME}/openmt2/test-results/testroom-run/lib_real" CACHE PATH
+    "CPython 2.7 stdlib used by the testroom")
+set(TESTROOM_RUN_DIR "" CACHE PATH
+    "testroom run dir (default: <build>/testroom-run-<label>; with TESTROOM_HEADLESS the headless wrapper refuses a dir inside the harness root, so point it outside, e.g. /tmp/testroom-run-<label>)")
+set(TESTROOM_SCENARIOS "" CACHE STRING
+    "Space-separated scenario list for testroom_run (default: the runner's six)")
+set(TESTROOM_TIMEOUT 40 CACHE STRING
+    "Per-scenario timeout in seconds for the testroom (TESTROOM_TIMEOUT)")
+set(TESTROOM_BUILD "" CACHE PATH
+    "Client binary under test for the testroom (default: <build>/openmt2)")
+option(TESTROOM_HEADLESS
+    "Run the testroom through <harness>/ci/testroom_ci_headless.sh" OFF)
+
+if(BUILD_TESTS AND TESTROOM_HARNESS AND TARGET openmt2)
+    set(_testroom_label "gl")
     if(DEFINED NEOETER_RENDERER AND NOT NEOETER_RENDERER STREQUAL "")
-        string(TOLOWER "${NEOETER_RENDERER}" _e06_label)
+        string(TOLOWER "${NEOETER_RENDERER}" _testroom_label)
     endif()
 
     # testroom_ci.sh takes --label NAME; the headless wrapper takes the label
     # positionally: testroom_ci_headless.sh <gl|vk|gles> [testroom_ci.sh options...].
-    if(E06_TESTROOM_HEADLESS)
-        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/testroom_ci_headless.sh")
-        set(_e06_label_args "${_e06_label}")
+    if(TESTROOM_HEADLESS)
+        set(_testroom_runner "${TESTROOM_HARNESS}/ci/testroom_ci_headless.sh")
+        set(_testroom_label_args "${_testroom_label}")
     else()
-        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/testroom_ci.sh")
-        set(_e06_label_args --label "${_e06_label}")
+        set(_testroom_runner "${TESTROOM_HARNESS}/ci/testroom_ci.sh")
+        set(_testroom_label_args --label "${_testroom_label}")
     endif()
-    if(NOT EXISTS "${_e06_runner}")
-        message(WARNING "E06 testroom: ${_e06_runner} not found; the e06_testroom tests will skip (exit 77)")
+    if(NOT EXISTS "${_testroom_runner}")
+        message(WARNING "testroom: ${_testroom_runner} not found; the testroom tests will skip (exit 77)")
     endif()
 
-    if(E06_TESTROOM_RUN_DIR)
-        set(_e06_run_dir "${E06_TESTROOM_RUN_DIR}")
+    if(TESTROOM_RUN_DIR)
+        set(_testroom_run_dir "${TESTROOM_RUN_DIR}")
     else()
-        set(_e06_run_dir "${CMAKE_BINARY_DIR}/e06-run-${_e06_label}")
+        set(_testroom_run_dir "${CMAKE_BINARY_DIR}/testroom-run-${_testroom_label}")
     endif()
 
     # The harness runner reads its knobs from the environment.
-    if(E06_TESTROOM_BUILD)
-        set(_e06_build "${E06_TESTROOM_BUILD}")
+    if(TESTROOM_BUILD)
+        set(_testroom_build "${TESTROOM_BUILD}")
     else()
-        set(_e06_build "${CMAKE_BINARY_DIR}/openmt2")
+        set(_testroom_build "${CMAKE_BINARY_DIR}/openmt2")
     endif()
 
-    set(_e06_env
-        "TESTROOM_BUILD=${_e06_build}"
-        "TESTROOM_RUN_DIR=${_e06_run_dir}"
-        "TESTROOM_GOLDEN_DIR=${E06_TESTROOM_GOLDEN_DIR}"
-        "TESTROOM_STDLIB=${E06_TESTROOM_STDLIB}"
-        "TESTROOM_TIMEOUT=${E06_TESTROOM_TIMEOUT}"
+    set(_testroom_env
+        "TESTROOM_BUILD=${_testroom_build}"
+        "TESTROOM_RUN_DIR=${_testroom_run_dir}"
+        "TESTROOM_GOLDEN_DIR=${TESTROOM_GOLDEN_DIR}"
+        "TESTROOM_STDLIB=${TESTROOM_STDLIB}"
+        "TESTROOM_TIMEOUT=${TESTROOM_TIMEOUT}"
     )
-    set(_e06_helper "${CMAKE_CURRENT_SOURCE_DIR}/cmake/e06_testroom_ctest.sh")
+    set(_testroom_helper "${CMAKE_CURRENT_SOURCE_DIR}/cmake/testroom_ctest.sh")
 
-    set(_e06_run_cmd /bin/sh "${_e06_helper}" "${_e06_runner}" ${_e06_label_args} --run-only)
-    if(NOT E06_TESTROOM_SCENARIOS STREQUAL "")
-        list(APPEND _e06_run_cmd --scenarios "${E06_TESTROOM_SCENARIOS}")
+    set(_testroom_run_cmd /bin/sh "${_testroom_helper}" "${_testroom_runner}" ${_testroom_label_args} --run-only)
+    if(NOT TESTROOM_SCENARIOS STREQUAL "")
+        list(APPEND _testroom_run_cmd --scenarios "${TESTROOM_SCENARIOS}")
     endif()
 
     enable_testing()
-    add_test(NAME e06_testroom_selftest
-        COMMAND /bin/sh "${_e06_helper}" "${_e06_runner}"
-                ${_e06_label_args} --selftest-only)
-    add_test(NAME e06_testroom_run COMMAND ${_e06_run_cmd})
+    add_test(NAME testroom_selftest
+        COMMAND /bin/sh "${_testroom_helper}" "${_testroom_runner}"
+                ${_testroom_label_args} --selftest-only)
+    add_test(NAME testroom_run COMMAND ${_testroom_run_cmd})
 
-    set_tests_properties(e06_testroom_selftest e06_testroom_run PROPERTIES
-        ENVIRONMENT "${_e06_env}"
+    set_tests_properties(testroom_selftest testroom_run PROPERTIES
+        ENVIRONMENT "${_testroom_env}"
         TIMEOUT 300
         SKIP_RETURN_CODE 77
-        LABELS "e06;integration")
-    set_tests_properties(e06_testroom_run PROPERTIES DEPENDS e06_testroom_selftest)
-    message(STATUS "E06 testroom: CTest tests registered (label ${_e06_label}, runner ${_e06_runner})")
+        LABELS "testroom;integration")
+    set_tests_properties(testroom_run PROPERTIES DEPENDS testroom_selftest)
+    message(STATUS "testroom: CTest tests registered (label ${_testroom_label}, runner ${_testroom_runner})")
 endif()
