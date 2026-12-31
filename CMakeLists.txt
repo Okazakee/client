@@ -183,7 +183,7 @@ set(E06_TESTROOM_GOLDEN_DIR "$ENV{HOME}/openmt2/test-results/e06-golden" CACHE P
 set(E06_TESTROOM_STDLIB "$ENV{HOME}/openmt2/test-results/e06-run/lib_real" CACHE PATH
     "CPython 2.7 stdlib used by the E06 testroom")
 set(E06_TESTROOM_RUN_DIR "" CACHE PATH
-    "E06 testroom run dir (default: <build>/e06-run-<label>)")
+    "E06 testroom run dir (default: <build>/e06-run-<label>; with E06_TESTROOM_HEADLESS the headless wrapper refuses a dir inside the harness root, so point it outside, e.g. /tmp/e06-run-<label>)")
 set(E06_TESTROOM_SCENARIOS "" CACHE STRING
     "Space-separated scenario list for e06_testroom_run (default: the runner's six)")
 set(E06_TESTROOM_TIMEOUT 40 CACHE STRING
