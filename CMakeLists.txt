@@ -199,13 +199,13 @@ if(BUILD_TESTS AND E06_TESTROOM_HARNESS AND TARGET openmt2)
         string(TOLOWER "${NEOETER_RENDERER}" _e06_label)
     endif()
 
-    # e06_ci.sh takes --label NAME; the headless wrapper takes the label
-    # positionally: e06_ci_headless.sh <gl|vk|gles> [e06_ci.sh options...].
+    # testroom_ci.sh takes --label NAME; the headless wrapper takes the label
+    # positionally: testroom_ci_headless.sh <gl|vk|gles> [testroom_ci.sh options...].
     if(E06_TESTROOM_HEADLESS)
-        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/e06_ci_headless.sh")
+        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/testroom_ci_headless.sh")
         set(_e06_label_args "${_e06_label}")
     else()
-        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/e06_ci.sh")
+        set(_e06_runner "${E06_TESTROOM_HARNESS}/ci/testroom_ci.sh")
         set(_e06_label_args --label "${_e06_label}")
     endif()
     if(NOT EXISTS "${_e06_runner}")
@@ -226,11 +226,11 @@ if(BUILD_TESTS AND E06_TESTROOM_HARNESS AND TARGET openmt2)
     endif()
 
     set(_e06_env
-        "E06_BUILD=${_e06_build}"
-        "E06_RUN_DIR=${_e06_run_dir}"
-        "E06_GOLDEN_DIR=${E06_TESTROOM_GOLDEN_DIR}"
-        "E06_STDLIB=${E06_TESTROOM_STDLIB}"
-        "E06_TIMEOUT=${E06_TESTROOM_TIMEOUT}"
+        "TESTROOM_BUILD=${_e06_build}"
+        "TESTROOM_RUN_DIR=${_e06_run_dir}"
+        "TESTROOM_GOLDEN_DIR=${E06_TESTROOM_GOLDEN_DIR}"
+        "TESTROOM_STDLIB=${E06_TESTROOM_STDLIB}"
+        "TESTROOM_TIMEOUT=${E06_TESTROOM_TIMEOUT}"
     )
     set(_e06_helper "${CMAKE_CURRENT_SOURCE_DIR}/cmake/e06_testroom_ctest.sh")
 
