@@ -16,7 +16,7 @@ namespace OMT2Client::Testroom
 		bool gs_nativeFixedStep = false;
 		bool gs_nativeFrozenClip = false;
 
-		// N-08: explicit env parsing.  Unset, empty, whitespace-only, "0",
+		// Env parsing contract: unset, empty, whitespace-only, "0",
 		// "false", "no", "off" and any unrecognised value are OFF; only
 		// "1", "true", "yes" and "on" (case-insensitive, surrounding
 		// whitespace trimmed) are ON.  The trim set is the full ASCII

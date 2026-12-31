@@ -350,10 +350,10 @@ PyObject* appRenderGame(PyObject* poSelf, PyObject* poArgs)
 	return Py_BuildNone();
 }
 
-// E06 testroom: arm a frame capture. The frame is written by the next
+// Testroom capture: arm a frame capture. The frame is written by the next
 // Process() right before it is presented, so the readback sees the frame that
 // the renderer actually produced (after a swap the back buffer is undefined).
-// E07: registered only in testroom mode, and the argument is a relative .tga
+// Registered only in testroom mode, and the argument is a relative .tga
 // basename written under <OPENMT2_TESTROOM_RUN_DIR>/captures (confinement
 // enforced at the deferred write, see ScreenshotCapture.h).
 PyObject* appScreenshot(PyObject* poSelf, PyObject* poArgs)
@@ -361,7 +361,7 @@ PyObject* appScreenshot(PyObject* poSelf, PyObject* poArgs)
 	char* szPath;
 	if (!PyTuple_GetString(poArgs, 0, &szPath))
 	{
-		// R1-02: a missing or non-string argument must raise a real error
+		// A missing or non-string argument must raise a real error
 		// instead of returning None silently (PyTuple_GetString leaves no
 		// exception set, and Py_BuildException() returned a value).
 		PyErr_SetString(PyExc_TypeError, "app.Screenshot requires a string name");
@@ -372,7 +372,7 @@ PyObject* appScreenshot(PyObject* poSelf, PyObject* poArgs)
 	if (!OMT2Client::Screenshot::IsValidCaptureName(szPath, &error))
 	{
 		// A malformed name is refused as a script error at the call site.
-		// R1-06: set the RuntimeError and return NULL directly; calling
+		// Set the RuntimeError and return NULL directly; calling
 		// Py_BuildException here for its side effect discarded its new
 		// reference to None (one leaked reference per refusal).
 		const std::string message = "app.Screenshot refused: " + error;
@@ -1291,7 +1291,7 @@ void initapp()
 			{NULL, NULL, 0, NULL},
 		};
 
-	// E07 gating: app.Screenshot exists only in testroom mode (the frozen mode
+	// Testroom gating: app.Screenshot exists only in testroom mode (the frozen mode
 	// was already propagated into the bindings before this registration); the
 	// normal method table does not contain it. The assembled table is static
 	// so it outlives the module dictionary.

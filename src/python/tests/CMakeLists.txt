@@ -31,7 +31,7 @@ add_test(NAME test_python_client_api
     COMMAND test_python_client_api
         ${CMAKE_CURRENT_SOURCE_DIR}/data/python_api_client.txt
 )
-# E07 gating: the same pinning in testroom mode (fresh process, mode frozen at
+# Testroom gating: the same pinning in testroom mode (fresh process, mode frozen at
 # startup), where app.Screenshot and wndMgr.Run* exist.
 add_test(NAME test_python_client_api_testroom
     COMMAND test_python_client_api
@@ -39,7 +39,7 @@ add_test(NAME test_python_client_api_testroom
         --testroom
 )
 
-# E07 screenshot write confinement (design D3): positive capture and every
+# Screenshot write confinement: positive capture and every
 # refusal, exercised on the real deferred open/write path.
 add_executable(test_screenshot_confinement
     test_screenshot_confinement.cpp

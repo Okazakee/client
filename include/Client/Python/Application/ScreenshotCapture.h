@@ -5,7 +5,7 @@
 
 namespace OMT2Client::Screenshot
 {
-	// E07 testroom capture confinement (design D3).
+	// Testroom capture confinement.
 	//
 	// app.Screenshot takes a relative ".tga" basename only and writes it under
 	// <run_directory>/captures, where run_directory is the harness-provided
@@ -14,7 +14,7 @@ namespace OMT2Client::Screenshot
 	// never by pre-checking a path that may not exist yet: a symlink or an
 	// existing file can neither be followed nor overwritten.
 	//
-	// This confines the E06 testroom hook only; the legacy grp.SaveScreenShot*
+	// This confines the testroom capture hook only; the legacy grp.SaveScreenShot*
 	// normal APIs are untouched and are not covered by this rule.
 	extern const char* const CaptureDirectoryName; // "captures"
 

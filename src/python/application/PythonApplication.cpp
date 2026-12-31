@@ -254,7 +254,7 @@ void CPythonApplication::InitializeDebugRows()
 
 void CPythonApplication::RequestScreenshot(const char* path)
 {
-	// E07 exclusion: the name is kept raw and only its syntax is checked here;
+	// Name validation: the name is kept raw and only its syntax is checked here;
 	// the containment (run directory, capture directory, O_NOFOLLOW and
 	// create-exclusive) is enforced at the deferred write below.
 	// m_strScreenshotPath stays empty when the name is refused.
@@ -265,7 +265,7 @@ void CPythonApplication::RequestScreenshot(const char* path)
 
 namespace
 {
-	// E07 testroom capture: <OPENMT2_TESTROOM_RUN_DIR>/captures/<name>, with the
+	// Testroom capture: <OPENMT2_TESTROOM_RUN_DIR>/captures/<name>, with the
 	// confinement enforced at this deferred open/write (see ScreenshotCapture.h).
 	bool WriteFrameToFile(const std::string& name, uint32_t width, uint32_t height)
 	{
@@ -282,7 +282,7 @@ namespace
 			std::swap_ranges(pixels.begin() + (size_t)y * width,
 							 pixels.begin() + (size_t)(y + 1) * width,
 							 pixels.begin() + (size_t)(height - 1 - y) * width);
-		// E07 R1-01: the root was latched at native startup (same read as the
+		// The root was latched at native startup (same read as the
 		// mode flag); a pack cannot re-point it between validation and write.
 		const char* runDirectory = OMT2Client::Testroom::RunDirectory();
 		std::string error;
@@ -591,7 +591,7 @@ bool CPythonApplication::Process()
 	uint32_t dwUpdateTime1 = ELTimer_GetMSec();
 #endif
 	CTimer& rkTimer = CTimer::Instance();
-	// P3-1/R10 S3b native fixed-step contract: in testroom fixed-step mode the
+	// Native fixed-step contract: in testroom fixed-step mode the
 	// clock advances once per gameplay update (CPythonApplication::UpdateGame)
 	// instead of once per process frame, so the animation phase at an update
 	// tick does not depend on render density or wall clock.
@@ -829,7 +829,7 @@ bool CPythonApplication::Process()
 		CGrannyMaterial::TranslateSpecularMatrix(g_specularSpd, g_specularSpd, 0.0f);
 
 		uint32_t dwRenderStartTime = ELTimer_GetMSec();
-		// P3-5a: benchmark frame timing origin, read only when the frame log is on.
+		// Benchmark frame timing origin, read only when the frame log is on.
 		const double dbBenchFrameStartMs =
 			OMT2Client::Bench::FpsLogEnabled() ? OMT2Client::Bench::NowMs() : 0.0;
 
@@ -1027,7 +1027,7 @@ bool CPythonApplication::Process()
 
 	int rest = s_uiNextFrameTime - ELTimer_GetMSec();
 
-	// P3-5a: OPENMT2_BENCH_NOLIMIT drops only the pacing sleep; frame-skip logic above stays.
+	// Bench mode: OPENMT2_BENCH_NOLIMIT drops only the pacing sleep; frame-skip logic above stays.
 	if (rest > 0 && !bCurrentLateUpdate && !OMT2Client::Bench::NoLimit())
 	{
 		s_uiLoad -= rest; // 쉰 시간은 로드에서 뺀다..

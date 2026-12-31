@@ -75,7 +75,7 @@ namespace
 	};
 
 	// The gated entry points: app.Screenshot, the wndMgr.Run* dispatch and the
-	// native animation readback on chr (P3-1/R10 S3b).
+	// native animation readback on chr.
 	const char* kGatedAppAttributes[] = {"Screenshot"};
 	const char* kGatedChrAttributes[] = {
 		"GetMotionState", "GetMotionTime", "GetBonePosition"};
@@ -115,7 +115,7 @@ namespace
 namespace
 {
 
-	// N-08 env probe: a fresh process latches the testroom mode and the two
+	// Env probe: a fresh process latches the testroom mode and the two
 	// native flags from its own environment.  argv[2]/argv[3] carry the
 	// FIXED_STEP / MUTATE values (the literal "<unset>" unsets the variable).
 	int RunEnvProbe(int argc, char** argv)
@@ -155,7 +155,7 @@ namespace
 		return std::string(buffer);
 	}
 
-	// N-08: the self-spawn never goes through a shell.  fork + execv passes
+	// The self-spawn never goes through a shell.  fork + execv passes
 	// the flag values verbatim as argv, so a build path containing quotes,
 	// spaces or shell metacharacters cannot break the probe.
 	bool RunEnvProbeChild(const std::string& selfPath, const char* fixed,
@@ -212,7 +212,7 @@ namespace
 			{"0", "0", 0, 0},
 			{"false", "false", 0, 0},
 			{"   ", "   ", 0, 0},
-			// N-08: the full ASCII whitespace set (VT 0x0b, FF 0x0c) is
+			// The full ASCII whitespace set (VT 0x0b, FF 0x0c) is
 			// trimmed exactly like Python's str.strip().
 			{"\v\f", "\v\f", 0, 0},
 			{"\v1\f", "\vtrue\f", 1, 1},
@@ -241,7 +241,7 @@ namespace
 		TEST_PASS("fixed-step/mutate env parsing is explicit and latched at startup");
 	}
 
-	// P3-5a bench env probe: a fresh process latches OPENMT2_BENCH_NOLIMIT and
+	// Bench env probe: a fresh process latches OPENMT2_BENCH_NOLIMIT and
 	// OPENMT2_BENCH_FPS_LOG from its own environment; argv[2]/argv[3] carry
 	// the two values (the literal "<unset>" unsets the variable).
 	int RunBenchProbe(int argc, char** argv)
@@ -475,7 +475,7 @@ int main(int argc, char** argv)
 	// dispatch check in testroom mode (same setup as test_eterpythonlib).
 	UI::CWindowManager windowManager;
 
-	// E07 gating: the test entry point initializes the mode the same way the
+	// Testroom gating: the test entry point initializes the mode the same way the
 	// client does at native startup, before any module registration.  The mode
 	// is read once from the environment and frozen; the gated modules are
 	// registered only afterwards.
@@ -495,7 +495,7 @@ int main(int argc, char** argv)
 	TEST_ASSERT_MSG(TestroomMode_IsEnabled() == testroom,
 					"the frozen mode was not propagated into the bindings");
 	// Frozen: a later environment change cannot flip the mode or re-point the
-	// capture root (R1-01: OPENMT2_TESTROOM_RUN_DIR is read once here too).
+	// capture root (OPENMT2_TESTROOM_RUN_DIR is read once here too).
 	if (testroom)
 		unsetenv("OPENMT2_TESTROOM");
 	else
@@ -509,7 +509,7 @@ int main(int argc, char** argv)
 	TEST_ASSERT_MSG(OMT2Client::Testroom::NativeFixedStep() == testroom &&
 						OMT2Client::Testroom::NativeFrozenClip() == testroom,
 					"the fixed-step contract must be latched only in testroom mode");
-	// N-08: the two native flags are latched at startup too: flipping them in
+	// The two native flags are latched at startup too: flipping them in
 	// the environment afterwards must not change the frozen values.
 	setenv("OPENMT2_TESTROOM_FIXED_STEP", "0", 1);
 	setenv("OPENMT2_TESTROOM_MUTATE", "0", 1);
@@ -542,7 +542,7 @@ int main(int argc, char** argv)
 
 	if (testroom)
 	{
-		// R1-02: app.Screenshot with no argument or a non-string must raise a
+		// app.Screenshot with no argument or a non-string must raise a
 		// real TypeError (the old Py_BuildException() path returned None).
 		const int rc = PyRun_SimpleString(
 			"import app\n"
@@ -557,7 +557,7 @@ int main(int argc, char** argv)
 						"app.Screenshot must raise TypeError for a missing/non-string name");
 		TEST_PASS("app.Screenshot argument type check raises TypeError");
 
-		// R1-06: a refused capture raises RuntimeError without leaking the
+		// A refused capture raises RuntimeError without leaking the
 		// discarded Py_BuildException (Py_BuildNone) reference. Warm up first
 		// (one-time interpreter exception machinery), then measure 200 calls.
 		const int leakRc = PyRun_SimpleString(
@@ -582,7 +582,7 @@ int main(int argc, char** argv)
 						"app.Screenshot refusal leaked a reference or did not raise RuntimeError");
 		TEST_PASS("app.Screenshot refusal raises RuntimeError without leaking None");
 
-		// E07 D1: the gated focus-loss dispatch reaches the window callback
+		// Focus loss: the testroom-gated dispatch reaches the window callback
 		// through the client module table (window script idiom, no setter).
 		const int focusRc = PyRun_SimpleString(
 			"import wndMgr\n"

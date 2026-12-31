@@ -2,7 +2,7 @@
 
 namespace OMT2Client::Testroom
 {
-	// E07 gating: one frozen testroom-mode flag for the whole process.
+	// Testroom gating: one frozen testroom-mode flag for the whole process.
 	//
 	// OPENMT2_TESTROOM is read here, once, at native startup: the mode is on
 	// iff the variable is set, non-empty and not "0". The value is frozen for
@@ -22,7 +22,7 @@ namespace OMT2Client::Testroom
 	// whenever the mode is off.
 	bool Enabled();
 
-	// P3-1/R10 S3b native deterministic time contract: latched from
+	// Native deterministic time contract: latched from
 	// OPENMT2_TESTROOM_FIXED_STEP in the same startup read, only when the
 	// testroom mode is on.  When true the client runs the native replay
 	// contract: the custom clock advances exactly once per gameplay update

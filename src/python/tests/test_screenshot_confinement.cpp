@@ -14,7 +14,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-// E07 screenshot write confinement (design D3): the capture is a relative .tga
+// Screenshot write confinement: the capture is a relative .tga
 // basename written under <run dir>/captures and the containment is enforced at
 // the deferred open/write.  Positive capture plus every refusal, each checked
 // for a missing outside side effect.
@@ -68,7 +68,7 @@ namespace
 
 int main()
 {
-	TEST_SECTION("E07 screenshot write confinement");
+	TEST_SECTION("screenshot write confinement");
 
 	const std::vector<unsigned char> pixels = Pixels();
 

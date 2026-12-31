@@ -25,11 +25,11 @@ namespace OMT2Client::Application
 
 	int Application::Run(const std::string& command)
 	{
-		// E07 gating: OPENMT2_TESTROOM is read once here, at native startup, and
+		// Testroom gating: OPENMT2_TESTROOM is read once here, at native startup, and
 		// frozen for the process (propagated into the script bindings before any
 		// module is registered).
 		Testroom::InitializeFromEnvironment();
-		// P3-5a: bench env gates latched once here, before any script module exists.
+		// Bench env gates latched once here, before any script module exists.
 		Bench::InitializeFromEnvironment();
 
 		Initialize();

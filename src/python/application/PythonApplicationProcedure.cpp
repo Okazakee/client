@@ -57,7 +57,7 @@ intptr_t CPythonApplication::WindowProcedure(PlatformWindow hWnd, uint32_t uiMsg
 			}
 			else
 			{
-				// E07 D1 (gated): OS focus loss. Keyboard key-up edges come
+				// Testroom-gated focus loss notification: OS focus loss. Keyboard key-up edges come
 				// from UpdateKeyboard, but SDL synthesises no mouse button-up,
 				// so notify the testroom window script through the gated
 				// dispatch. Uses the frozen startup value: normal mode is

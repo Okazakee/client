@@ -714,7 +714,7 @@ PyObject* chrSetDirection(PyObject* poSelf, PyObject* poArgs)
 	return Py_BuildNone();
 }
 
-// P3-1/R10 S3b (B-01): testroom-gated native animation readback.  Registered
+// Testroom-gated native animation readback.  Registered
 // only in testroom mode (the normal chr method table does not contain them).
 // Minimal getters, no state changes: the current loop motion (index/key/type),
 // the actor clip local time and a model-space bone pose probe (the last
@@ -754,7 +754,7 @@ PyObject* chrGetMotionTime(PyObject* poSelf, PyObject* poArgs)
 
 namespace
 {
-	// N-06: validate the Python argument BEFORE narrowing to int.
+	// Validate the Python argument BEFORE narrowing to int.
 	// PyTuple_GetInteger calls PyLong_AsLong and stores the truncated long
 	// without checking type errors or overflow, so 2**32 could alias model 0
 	// and a float/None argument left a pending exception behind.  Only real
@@ -797,7 +797,7 @@ namespace
 	}
 }
 
-// N-06 getter contract: chr.GetBonePosition(virtual_id, model_index, bone_name)
+// Getter contract: chr.GetBonePosition(virtual_id, model_index, bone_name)
 //   * a 3-float tuple for an existing actor, an in-range model index and a
 //     known bone name: the bone matrix translation.  The engine initializes an
 //     undeformed pose to (0, 0, 0), so a pre-deform call returns that zero
@@ -846,7 +846,7 @@ PyObject* chrGetBonePosition(PyObject* poSelf, PyObject* poArgs)
 	CActorInstance* pkActor = pkInst->GetGraphicThingInstancePtr();
 	if (!pkActor)
 		return Py_BuildNone();
-	// N-06: bounds-checked, null-safe readback.  The engine FindBoneIndex and
+	// Bounds-checked, null-safe readback.  The engine FindBoneIndex and
 	// GetBonePosition helpers assert the model index and dereference the bone
 	// matrix without checking for NULL, so the client validates the model
 	// index, the model instance, the bone name and the bone matrix itself and
@@ -1491,7 +1491,7 @@ void initchr()
 			{NULL, NULL, 0, NULL},
 		};
 
-	// P3-1/R10 S3b: the native animation readback exists only in testroom mode
+	// The native animation readback exists only in testroom mode
 	// (frozen startup value); the normal method table is unchanged.
 	static PyMethodDef s_testroomMethods[] =
 		{

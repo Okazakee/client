@@ -81,7 +81,7 @@ void CActorInstance::OnUpdate()
 	if (!IsParalysis())
 	{
 		CGraphicThingInstance::OnUpdate();
-		// P3-1/R10 S3b negative control (testroom fixed-step + MUTATE only):
+		// Fixed-step negative control (testroom fixed-step + MUTATE only):
 		// re-apply local time 0 after the update, freezing the clip clock and
 		// pose while locomotion (average elapsed / movement) keeps advancing.
 		if (OMT2Client::Testroom::NativeFrozenClip())

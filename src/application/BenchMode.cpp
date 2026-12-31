@@ -9,7 +9,7 @@ namespace OMT2Client::Bench
 {
 	namespace
 	{
-		// N-08 parsing contract, shared with the testroom switches: only "1",
+		// Env parsing contract, shared with the testroom switches: only "1",
 		// "true", "yes" and "on" (case-insensitive, full ASCII whitespace set
 		// trimmed) are ON; unset, empty and anything else are OFF.
 		const char* const kAsciiWhitespace = " \t\r\n\v\f";

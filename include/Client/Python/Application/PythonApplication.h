@@ -71,10 +71,10 @@ class CPythonApplication : public CMSApplication, public CInputKeyboard, public 
 	public:
 		void NotifyHack(const char* c_szFormat, ...);
 		void GetInfo(uint32_t eInfo, std::string* pstInfo);
-		// E06 testroom: arm a frame capture; the next Process() writes the
+		// Testroom capture: arm a frame capture; the next Process() writes the
 		// frame through the render backends readback just before presenting.
 		void RequestScreenshot(const char* path);
-		// E07 R1-03: true when a deferred testroom frame capture was refused
+		// True when a deferred testroom frame capture was refused
 		// (existing target, symlink, write error); the testroom exit path
 		// counts it as a failed scenario (exit 3).
 		bool HasTestroomCaptureFailure() const { return m_bTestroomCaptureFailure; }

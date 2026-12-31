@@ -2,7 +2,7 @@
 
 namespace OMT2Client::Bench
 {
-	// P3-5a benchmark instrumentation: two environment gates, read once at
+	// Benchmark instrumentation: two environment gates, read once at
 	// native startup (Application::Run) and frozen for the lifetime of the
 	// process.  Both are independent of OPENMT2_TESTROOM and both default to
 	// off: with neither variable set the frame loop and every other code path
