@@ -489,7 +489,7 @@ int main(int argc, char** argv)
 	setenv("OPENMT2_TESTROOM_MUTATE", "1", 1);
 	TEST_ASSERT_MSG(OMT2Client::Testroom::RunDirectory()[0] == '\0',
 					"the run directory must be empty before startup");
-	setenv("OPENMT2_TESTROOM_RUN_DIR", "/e07/startup-run-dir", 1);
+	setenv("OPENMT2_TESTROOM_RUN_DIR", "/testroom/startup-run-dir", 1);
 	const bool frozen = OMT2Client::Testroom::InitializeFromEnvironment();
 	TEST_ASSERT_MSG(frozen == testroom, "the mode did not follow OPENMT2_TESTROOM");
 	TEST_ASSERT_MSG(TestroomMode_IsEnabled() == testroom,
@@ -500,11 +500,11 @@ int main(int argc, char** argv)
 		unsetenv("OPENMT2_TESTROOM");
 	else
 		setenv("OPENMT2_TESTROOM", "1", 1);
-	setenv("OPENMT2_TESTROOM_RUN_DIR", "/e07/changed-after-start", 1);
+	setenv("OPENMT2_TESTROOM_RUN_DIR", "/testroom/changed-after-start-run-dir", 1);
 	TEST_ASSERT_MSG(OMT2Client::Testroom::InitializeFromEnvironment() == testroom &&
 						OMT2Client::Testroom::Enabled() == testroom,
 					"the mode changed after startup (second environment read)");
-	TEST_ASSERT_MSG(std::strcmp(OMT2Client::Testroom::RunDirectory(), "/e07/startup-run-dir") == 0,
+	TEST_ASSERT_MSG(std::strcmp(OMT2Client::Testroom::RunDirectory(), "/testroom/startup-run-dir") == 0,
 					"the run directory changed after startup (second environment read)");
 	TEST_ASSERT_MSG(OMT2Client::Testroom::NativeFixedStep() == testroom &&
 						OMT2Client::Testroom::NativeFrozenClip() == testroom,

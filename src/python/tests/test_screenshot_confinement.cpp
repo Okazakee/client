@@ -72,8 +72,8 @@ int main()
 
 	const std::vector<unsigned char> pixels = Pixels();
 
-	// Scratch tree: <tmp>/e07-capture-XXXXXX/{run,out,other}
-	char tmpTemplate[] = "/tmp/e07-capture-XXXXXX";
+	// Scratch tree: <tmp>/testroom-capture-XXXXXX/{run,out,other}
+	char tmpTemplate[] = "/tmp/testroom-capture-XXXXXX";
 	char* tmpRoot = ::mkdtemp(tmpTemplate);
 	TEST_ASSERT_MSG(tmpRoot != nullptr, "mkdtemp failed");
 	const std::string root(tmpRoot);
@@ -126,13 +126,13 @@ int main()
 	// ---- name refusals: no file, no outside side effect ---------------------
 	{
 		const char* badNames[] = {
-			"/tmp/e07-capture-abs.tga", "../escape.tga", "sub/dir.tga", "..",
+			"/tmp/testroom-capture-abs.tga", "../escape.tga", "sub/dir.tga", "..",
 			"frame.png", ""};
 		for (std::size_t i = 0; i < sizeof(badNames) / sizeof(badNames[0]); ++i)
 		{
 			TEST_ASSERT_MSG(Refused(runOk, badNames[i]), "a malformed name was written");
 		}
-		TEST_ASSERT(!Exists("/tmp/e07-capture-abs.tga"));
+		TEST_ASSERT(!Exists("/tmp/testroom-capture-abs.tga"));
 		TEST_ASSERT(!Exists(root + "/escape.tga"));
 		TEST_ASSERT(!Exists(runOk + "/captures/frame.png"));
 		TEST_ASSERT(!Exists(otherDir + "/escape.tga"));
