@@ -2,6 +2,7 @@
 #include "Client/Application/GameSession.h"
 #include "Client/Application/PackFileSource.h"
 #include "Client/Application/TestroomMode.h"
+#include "Client/Application/BenchMode.h"
 #include "Client/Game/MapActorFilter.h"
 #include "Client/Python/Utils/PythonUtils.h"
 #include "Client/UI/Widget/LoadingScreen.h"
@@ -28,6 +29,8 @@ namespace OMT2Client::Application
 		// frozen for the process (propagated into the script bindings before any
 		// module is registered).
 		Testroom::InitializeFromEnvironment();
+		// P3-5a: bench env gates latched once here, before any script module exists.
+		Bench::InitializeFromEnvironment();
 
 		Initialize();
 

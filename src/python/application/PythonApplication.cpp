@@ -20,6 +20,7 @@
 #include <Client/Python/Application/PythonApplication.h>
 #include <Client/Python/Application/ScreenshotCapture.h>
 #include <Client/Application/TestroomMode.h>
+#include <Client/Application/BenchMode.h>
 #include <Neoeter/Platform/RenderBackend.h>
 #include <Neoeter/Platform/Base/ImageLoaderCompat.h>
 
@@ -828,6 +829,9 @@ bool CPythonApplication::Process()
 		CGrannyMaterial::TranslateSpecularMatrix(g_specularSpd, g_specularSpd, 0.0f);
 
 		uint32_t dwRenderStartTime = ELTimer_GetMSec();
+		// P3-5a: benchmark frame timing origin, read only when the frame log is on.
+		const double dbBenchFrameStartMs =
+			OMT2Client::Bench::FpsLogEnabled() ? OMT2Client::Bench::NowMs() : 0.0;
 
 		bool canRender = true;
 
@@ -897,6 +901,7 @@ bool CPythonApplication::Process()
 
 				// uint32_t t1 = ELTimer_GetMSec();
 				m_pyGraphic.Show();
+				OMT2Client::Bench::RecordFrame(dbBenchFrameStartMs);
 				// uint32_t t2 = ELTimer_GetMSec();
 
 				uint32_t dwRenderEndTime = ELTimer_GetMSec();
@@ -1022,7 +1027,8 @@ bool CPythonApplication::Process()
 
 	int rest = s_uiNextFrameTime - ELTimer_GetMSec();
 
-	if (rest > 0 && !bCurrentLateUpdate)
+	// P3-5a: OPENMT2_BENCH_NOLIMIT drops only the pacing sleep; frame-skip logic above stays.
+	if (rest > 0 && !bCurrentLateUpdate && !OMT2Client::Bench::NoLimit())
 	{
 		s_uiLoad -= rest; // 쉰 시간은 로드에서 뺀다..
 		Neoeter::Platform::SleepMillis(rest);

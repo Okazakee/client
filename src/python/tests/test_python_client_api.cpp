@@ -1,5 +1,6 @@
 #include <Client/UI/StdAfx.h>
 #include <Client/Application/TestroomMode.h>
+#include <Client/Application/BenchMode.h>
 #include <Client/Script/Bindings.h>
 #include <Neoeter/Python/Host/PythonLauncher.h>
 #include <Neoeter/Python/Bindings/TestroomMode.h>
@@ -240,6 +241,216 @@ namespace
 		TEST_PASS("fixed-step/mutate env parsing is explicit and latched at startup");
 	}
 
+	// P3-5a bench env probe: a fresh process latches OPENMT2_BENCH_NOLIMIT and
+	// OPENMT2_BENCH_FPS_LOG from its own environment; argv[2]/argv[3] carry
+	// the two values (the literal "<unset>" unsets the variable).
+	int RunBenchProbe(int argc, char** argv)
+	{
+		if (argc != 4)
+			return 2;
+		const char* names[2] = {"OPENMT2_BENCH_NOLIMIT", "OPENMT2_BENCH_FPS_LOG"};
+		for (int i = 0; i < 2; ++i)
+		{
+			if (std::strcmp(argv[2 + i], "<unset>") == 0)
+				unsetenv(names[i]);
+			else
+				setenv(names[i], argv[2 + i], 1);
+		}
+		OMT2Client::Bench::InitializeFromEnvironment();
+		const int nolimit = OMT2Client::Bench::NoLimit() ? 1 : 0;
+		const std::string path = OMT2Client::Bench::FpsLogPath();
+		const int enabled = OMT2Client::Bench::FpsLogEnabled() ? 1 : 0;
+		// post-start modification must not flip the latched gates
+		setenv("OPENMT2_BENCH_NOLIMIT", nolimit ? "0" : "1", 1);
+		setenv("OPENMT2_BENCH_FPS_LOG", enabled ? "/nonexistent/bench-latched"
+											   : "/nonexistent/bench-after-start", 1);
+		OMT2Client::Bench::InitializeFromEnvironment();
+		const int afterNolimit = OMT2Client::Bench::NoLimit() ? 1 : 0;
+		const std::string afterPath = OMT2Client::Bench::FpsLogPath();
+		const int afterEnabled = OMT2Client::Bench::FpsLogEnabled() ? 1 : 0;
+		const std::string pathOut = path.empty() ? "<empty>" : path;
+		const std::string afterPathOut = afterPath.empty() ? "<empty>" : afterPath;
+		std::printf("BENCHPROBE nolimit=%d path=%s enabled=%d after_nolimit=%d after_path=%s after_enabled=%d\n",
+					nolimit, pathOut.c_str(), enabled, afterNolimit, afterPathOut.c_str(), afterEnabled);
+		if (afterEnabled)
+		{
+			// Two logged frames with synthetic render-start times 5 ms apart.
+			// No Shutdown() call here: the atexit flush must deliver both lines.
+			const double start = OMT2Client::Bench::NowMs();
+			OMT2Client::Bench::RecordFrame(start);
+			OMT2Client::Bench::RecordFrame(start + 5.0);
+		}
+		return 0;
+	}
+
+	bool RunBenchProbeChild(const std::string& selfPath, const char* nolimit,
+							const char* logPath, std::string* output)
+	{
+		int fds[2];
+		if (pipe(fds) != 0)
+			return false;
+		const pid_t pid = fork();
+		if (pid < 0)
+		{
+			close(fds[0]);
+			close(fds[1]);
+			return false;
+		}
+		if (pid == 0)
+		{
+			close(fds[0]);
+			if (dup2(fds[1], STDOUT_FILENO) < 0)
+				_exit(126);
+			close(fds[1]);
+			char* const argv[] = {
+				const_cast<char*>(selfPath.c_str()),
+				const_cast<char*>("--bench-probe"),
+				const_cast<char*>(nolimit),
+				const_cast<char*>(logPath),
+				NULL};
+			execv(selfPath.c_str(), argv);
+			_exit(127);
+		}
+		close(fds[1]);
+		char buffer[512];
+		std::string text;
+		ssize_t got = 0;
+		while ((got = read(fds[0], buffer, sizeof(buffer))) > 0)
+			text.append(buffer, static_cast<std::size_t>(got));
+		close(fds[0]);
+		int status = 0;
+		bool ok = false;
+		if (waitpid(pid, &status, 0) == pid && WIFEXITED(status)
+			&& WEXITSTATUS(status) == 0)
+			ok = true;
+		if (ok)
+			*output = text;
+		return ok;
+	}
+
+	bool ParseBenchProbe(const std::string& output, int* nolimit, std::string* path,
+						 int* enabled, int* afterNolimit, std::string* afterPath,
+						 int* afterEnabled)
+	{
+		char pathBuffer[512] = {0};
+		char afterPathBuffer[512] = {0};
+		int nolimitValue = -1, enabledValue = -1, afterNolimitValue = -1, afterEnabledValue = -1;
+		if (std::sscanf(output.c_str(),
+				"BENCHPROBE nolimit=%d path=%511s enabled=%d after_nolimit=%d after_path=%511s after_enabled=%d",
+				&nolimitValue, pathBuffer, &enabledValue, &afterNolimitValue, afterPathBuffer,
+				&afterEnabledValue) != 6)
+			return false;
+		*nolimit = nolimitValue;
+		*path = std::strcmp(pathBuffer, "<empty>") == 0 ? "" : pathBuffer;
+		*enabled = enabledValue;
+		*afterNolimit = afterNolimitValue;
+		*afterPath = std::strcmp(afterPathBuffer, "<empty>") == 0 ? "" : afterPathBuffer;
+		*afterEnabled = afterEnabledValue;
+		return true;
+	}
+
+	void CheckBenchProbe(const std::string& selfPath)
+	{
+		struct Case { const char* nolimit; int wantNoLimit; };
+		const Case cases[] = {
+			{"<unset>", 0},
+			{"", 0},
+			{"0", 0},
+			{"false", 0},
+			{"no", 0},
+			{"off", 0},
+			{"   ", 0},
+			{"\v\f", 0},
+			{"bogus", 0},
+			{"1", 1},
+			{" true ", 1},
+			{"TRUE", 1},
+			{"yes", 1},
+			{"on", 1},
+			{"\v1\f", 1},
+		};
+		for (std::size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
+		{
+			std::string output;
+			TEST_ASSERT_MSG(RunBenchProbeChild(selfPath, cases[i].nolimit, "<unset>", &output),
+							"the bench env probe did not run");
+			int nolimit = -1, enabled = -1, afterNolimit = -1, afterEnabled = -1;
+			std::string path, afterPath;
+			TEST_ASSERT_MSG(ParseBenchProbe(output, &nolimit, &path, &enabled, &afterNolimit,
+											&afterPath, &afterEnabled),
+							"unexpected bench env probe output");
+			TEST_ASSERT_MSG(nolimit == cases[i].wantNoLimit && afterNolimit == nolimit,
+							"OPENMT2_BENCH_NOLIMIT parsing is wrong or not latched at startup");
+			TEST_ASSERT_MSG(enabled == 0 && afterEnabled == 0 && path.empty(),
+							"OPENMT2_BENCH_FPS_LOG must be off when unset");
+		}
+
+		char dirTemplate[] = "/tmp/omt2-bench-XXXXXX";
+		char* dir = mkdtemp(dirTemplate);
+		TEST_ASSERT_MSG(dir != NULL, "mkdtemp failed");
+		const std::string logPath = std::string(dir) + "/fps.log";
+
+		// an empty path is off, exactly like unset
+		{
+			std::string output;
+			TEST_ASSERT_MSG(RunBenchProbeChild(selfPath, "0", "", &output),
+							"the bench env probe did not run");
+			int nolimit = -1, enabled = -1, afterNolimit = -1, afterEnabled = -1;
+			std::string path, afterPath;
+			TEST_ASSERT_MSG(ParseBenchProbe(output, &nolimit, &path, &enabled, &afterNolimit,
+											&afterPath, &afterEnabled),
+							"unexpected bench env probe output");
+			TEST_ASSERT_MSG(enabled == 0 && afterEnabled == 0 && path.empty(),
+							"an empty OPENMT2_BENCH_FPS_LOG must leave the log off");
+		}
+
+		// a real path opens the log, latches it and writes one line per frame
+		{
+			std::string output;
+			TEST_ASSERT_MSG(RunBenchProbeChild(selfPath, "1", logPath.c_str(), &output),
+							"the bench env probe did not run");
+			int nolimit = -1, enabled = -1, afterNolimit = -1, afterEnabled = -1;
+			std::string path, afterPath;
+			TEST_ASSERT_MSG(ParseBenchProbe(output, &nolimit, &path, &enabled, &afterNolimit,
+											&afterPath, &afterEnabled),
+							"unexpected bench env probe output");
+			TEST_ASSERT_MSG(nolimit == 1 && afterNolimit == 1,
+							"OPENMT2_BENCH_NOLIMIT must stay latched");
+			TEST_ASSERT_MSG(enabled == 1 && afterEnabled == 1 && path == logPath && afterPath == logPath,
+							"OPENMT2_BENCH_FPS_LOG must open and latch the configured path");
+
+			FILE* fp = std::fopen(logPath.c_str(), "r");
+			TEST_ASSERT_MSG(fp != NULL, "the bench log file was not created");
+			char line[256];
+			double elapsed[2] = {-1.0, -1.0};
+			double frame[2] = {-1.0, -1.0};
+			int lines = 0;
+			while (std::fgets(line, sizeof(line), fp) != NULL)
+			{
+				double firstValue = 0.0, secondValue = 0.0;
+				if (lines >= 2 || std::sscanf(line, "%lf %lf", &firstValue, &secondValue) != 2
+					|| std::strspn(line, "0123456789. \n") != std::strlen(line))
+				{
+					lines = -1;
+					break;
+				}
+				elapsed[lines] = firstValue;
+				frame[lines] = secondValue;
+				++lines;
+			}
+			std::fclose(fp);
+			TEST_ASSERT_MSG(lines == 2, "the bench log must hold one line per logged frame");
+			TEST_ASSERT_MSG(elapsed[0] == 0.0 && elapsed[1] == 5.0,
+							"elapsed_ms must be the steady-clock offset from the first logged frame");
+			TEST_ASSERT_MSG(frame[0] >= 0.0 && frame[1] >= 0.0,
+							"frame_ms must not be negative");
+		}
+
+		unlink(logPath.c_str());
+		rmdir(dir);
+		TEST_PASS("bench env flags are explicit, latched at startup and log per frame");
+	}
+
 } // namespace
 
 // Boot the full client interpreter headless, register every module from
@@ -251,6 +462,8 @@ int main(int argc, char** argv)
 {
 	if (argc == 4 && std::strcmp(argv[1], "--env-probe") == 0)
 		return RunEnvProbe(argc, argv);
+	if (argc == 4 && std::strcmp(argv[1], "--bench-probe") == 0)
+		return RunBenchProbe(argc, argv);
 	TEST_ASSERT_MSG(argc == 2 || argc == 3,
 					"usage: test_python_client_api <golden> [--testroom]");
 	const bool testroom = argc == 3 && std::strcmp(argv[2], "--testroom") == 0;
@@ -305,6 +518,7 @@ int main(int argc, char** argv)
 						OMT2Client::Testroom::NativeFrozenClip() == testroom,
 					"the fixed-step/mutate flags changed after startup");
 	CheckEnvProbe(SelfPath());
+	CheckBenchProbe(SelfPath());
 	TEST_PASS(testroom ? "testroom mode frozen and propagated at startup"
 					   : "normal mode fixed flags latched and parsed at startup");
 
